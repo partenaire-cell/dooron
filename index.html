@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<title>DOOR ON — Portail interventions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0c1b2e;--navy2:#0f2135;--panel:#122740;--panel2:#17304d;--line:#213b59;
+    --gold:#c6a568;--gold-l:#ddc294;--txt:#eaeef4;--muted:#93a4ba;
+    --ok:#4fd090;--warn:#e8b64c;--info:#5aa9ff;--danger:#ff7676;
+    --radius:14px;--shadow:0 14px 40px rgba(0,0,0,.4);
+    --safe-l:env(safe-area-inset-left);--safe-r:env(safe-area-inset-right);
+    --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box}
+  html,body{overflow-x:hidden}
+  body{margin:0;font-family:'Inter',-apple-system,sans-serif;background:var(--navy);color:var(--txt);min-height:100vh}
+  .serif{font-family:'Playfair Display',Georgia,serif}
+  .logo-door{width:34px;height:40px;flex:none}
+  /* rupture de texte : protège contre tout débordement horizontal */
+  .card,.note,.meta,h3,.client-line,.who,.dash-row,.empty,.modal-b div{overflow-wrap:anywhere;word-break:break-word}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:max(14px,var(--safe-t)) max(26px,var(--safe-r)) 14px max(26px,var(--safe-l));
+    border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(12,27,46,.92);backdrop-filter:blur(8px);z-index:20}
+  .brand{display:flex;align-items:center;gap:14px;flex:0 0 auto;min-width:0}
+  .burger{background:transparent;border:1px solid var(--line);color:var(--gold);font-size:20px;width:44px;height:44px;border-radius:10px;cursor:pointer;line-height:1;flex:none}
+  .burger:hover{border-color:var(--gold)}
+  .burger:active{background:var(--panel)}
+  .brand .name{font-weight:700;letter-spacing:3px;font-size:19px;line-height:1}
+  .brand .sub{font-size:9px;letter-spacing:3px;color:var(--gold);font-weight:600;margin-top:3px}
+  .session{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;justify-content:flex-end}
+  .session .who{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+  main{max-width:1120px;margin:0 auto;padding:30px max(26px,var(--safe-r)) 90px max(26px,var(--safe-l))}
+  .hello{color:var(--gold);font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:600;margin:0 0 6px}
+  h1.page{margin:0 0 22px;font-size:34px;font-weight:600}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;gap:14px;flex-wrap:wrap}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--navy2);border:1px solid var(--line);border-radius:12px;padding:10px 18px;min-width:88px}
+  .stat b{font-size:24px;display:block;font-family:'Playfair Display',serif}
+  .stat span{color:var(--muted);font-size:12px}
+  /* stats du tableau de bord : grille auto-fit, jamais de débordement */
+  .stats-dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:26px}
+  .stats-dash .stat{min-width:0;text-align:center;padding:12px 8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  .grid>*{min-width:0}
+  .card{background:var(--navy2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);transition:.15s;min-width:0}
+  .card.clickable{cursor:pointer}
+  .card.clickable:hover,.card.clickable:active{border-color:var(--gold)}
+  .card h3{margin:10px 0 3px;font-size:17px}
+  .card .meta{color:var(--muted);font-size:13px;margin-bottom:10px}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;letter-spacing:.3px;white-space:nowrap}
+  .t-recu{background:rgba(90,169,255,.16);color:var(--info)}
+  .t-planifie{background:rgba(232,182,76,.16);color:var(--warn)}
+  .t-cours{background:rgba(198,165,104,.2);color:var(--gold-l)}
+  .t-termine{background:rgba(79,208,144,.15);color:var(--ok)}
+  .urg{font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;letter-spacing:.5px;white-space:nowrap;flex:none}
+  .u-haute{background:rgba(255,118,118,.18);color:var(--danger)}
+  .u-normale{background:rgba(255,255,255,.06);color:var(--muted)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+  .client-line{font-size:12px;color:var(--gold);font-weight:600;margin-bottom:2px}
+  .dash-row{display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0;padding:7px 0;border-bottom:1px solid var(--line)}
+  .dash-row .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dash-row .v{flex:none;white-space:nowrap;color:var(--muted);font-size:13px}
+  .thumbs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .thumbs img,.gal img{width:70px;height:70px;object-fit:cover;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:var(--panel2)}
+  .btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;font-size:14px;font-family:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn-primary{background:var(--gold);color:var(--navy)}
+  .btn-primary:hover{background:var(--gold-l)}
+  .btn-primary:disabled{opacity:.55;cursor:default}
+  .btn-ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--gold)}
+  .btn-sm{padding:8px 14px;font-size:13px;min-height:40px}
+  .icon-btn{border:1px solid var(--line);background:transparent;border-radius:10px;width:40px;height:40px;cursor:pointer;color:var(--danger);font-size:15px;flex:none;display:flex;align-items:center;justify-content:center}
+  .pill-select{display:flex;gap:7px;flex-wrap:wrap}
+  .pill-select button{border:1px solid var(--line);background:var(--navy2);color:var(--muted);border-radius:999px;padding:9px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;min-height:40px}
+  .pill-select button.sel{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+  .filter-lbl{flex:none;white-space:nowrap;color:var(--muted);font-size:12px}
+  dialog{border:0;border-radius:18px;background:var(--panel);color:var(--txt);box-shadow:var(--shadow);max-width:580px;width:92vw;padding:0}
+  dialog::backdrop{background:rgba(5,12,22,.72)}
+  .modal-h{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .modal-h strong{font-size:18px;min-width:0;overflow-wrap:anywhere}
+  .modal-b{padding:22px;max-height:72vh;overflow:auto;min-height:0}
+  .modal-f{padding:16px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px}
+  label{display:block;font-size:12px;color:var(--muted);margin:15px 0 6px;font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px 13px;font-size:16px;font-family:inherit}
+  textarea{min-height:90px;resize:vertical}
+  .close{background:transparent;border:0;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;width:44px;height:44px;display:flex;align-items:center;justify-content:center;margin:-8px -8px -8px 0;flex:none}
+  .close:hover{color:var(--txt)}
+  .steps{display:flex;gap:4px;margin-top:14px}
+  .steps .s{flex:1;height:6px;border-radius:4px;background:var(--line)}
+  .steps .s.on{background:var(--gold)}
+  .note{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px;margin-top:8px}
+  .note small{color:var(--gold);display:block;margin-bottom:3px;font-weight:600}
+  .empty{color:var(--muted);text-align:center;padding:50px 16px;grid-column:1/-1}
+  .admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:start}
+  .ba .box{background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:10px;text-align:center}
+  .ba .box small{color:var(--gold);display:block;margin-bottom:6px;font-weight:700;letter-spacing:1px}
+  .ba .box .noph{color:var(--muted);font-size:12px;padding:14px 0}
+  .gal{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .gal img{width:72px;height:72px;border-radius:7px}
+  .logements-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+  .logements-bar>select{min-width:240px}
+  .section-title{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:28px 0 12px}
+  footer{color:var(--muted);text-align:center;font-size:12px;padding:34px max(16px,var(--safe-r)) calc(34px + var(--safe-b)) max(16px,var(--safe-l));border-top:1px solid var(--line);margin-top:40px}
+  footer .g{color:var(--gold);font-family:'Playfair Display',serif;font-style:italic}
+  /* login */
+  #login{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;max-width:420px;margin:0 auto;
+    padding:max(24px,var(--safe-t)) max(24px,var(--safe-r)) max(24px,var(--safe-b)) max(24px,var(--safe-l));text-align:center}
+  #login .logo-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:26px}
+  #login .tabs{display:flex;gap:8px;background:var(--navy2);padding:6px;border-radius:12px;border:1px solid var(--line);margin-bottom:20px}
+  #login .tabs button{flex:1;border:0;background:transparent;color:var(--muted);min-height:44px;padding:12px 8px;border-radius:9px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;font-size:14px}
+  #login .tabs button.active{background:var(--gold);color:var(--navy)}
+  #login .card{background:var(--navy2);border:1px solid var(--line);border-radius:16px;padding:24px;text-align:left}
+  #login input{text-align:center;letter-spacing:2px;font-weight:700}
+  #login p.sign{margin-top:22px;font-size:12px}
+  .err{color:var(--danger);font-size:13px;margin-top:10px;text-align:center}
+  .drawer-overlay{display:none;position:fixed;inset:0;background:rgba(5,12,22,.6);z-index:40}
+  .drawer-overlay.open{display:block}
+  .drawer{position:fixed;top:0;left:0;height:100dvh;width:280px;max-width:84vw;background:var(--navy2);border-right:1px solid var(--line);z-index:50;transform:translateX(-100%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:var(--shadow);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:var(--safe-b)}
+  .drawer.open{transform:translateX(0)}
+  .drawer-head{position:relative;padding:calc(20px + var(--safe-t)) 20px 18px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .drawer-head .close{position:absolute;top:calc(14px + var(--safe-t));right:12px;color:var(--muted)}
+  .drawer-item{display:block;padding:15px 20px;color:var(--txt);text-decoration:none;cursor:pointer;font-weight:600;font-size:15px;border-left:3px solid transparent}
+  .drawer-item:hover,.drawer-item:active{background:var(--panel)}
+  .drawer-item.active{border-left-color:var(--gold);color:var(--gold);background:var(--panel)}
+  /* lightbox = dialog (top layer, au-dessus de la modale détail) */
+  dialog.lightbox{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;background:rgba(0,0,0,.93);border:0}
+  dialog.lightbox::backdrop{background:rgba(0,0,0,.93)}
+  .lightbox .lb-wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+  .lightbox img{max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:85dvh;object-fit:contain;border-radius:10px}
+  .lb-close{position:absolute;top:max(14px,var(--safe-t));right:max(14px,var(--safe-r));width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;font-size:26px;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center}
+  #loader{position:fixed;inset:0;background:rgba(12,27,46,.6);display:none;align-items:center;justify-content:center;z-index:200}
+  #loader.on{display:flex}
+  .spin{width:42px;height:42px;border:4px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (max-width:760px){
+    .brand{gap:10px}
+    .brand .name{font-size:17px;letter-spacing:2px}
+    main{padding:20px max(16px,var(--safe-r)) 70px max(16px,var(--safe-l))}
+    h1.page{font-size:26px}
+    .toolbar{flex-direction:column;align-items:stretch}
+    .toolbar .btn-primary{width:100%}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .stat{min-width:0;padding:10px 6px;text-align:center}
+    .stat b{font-size:19px}.stat span{font-size:10px}
+    .grid{grid-template-columns:1fr;gap:12px}
+    .pill-select{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:4px;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+    .pill-select button{flex:none}
+    /* dans les modales : les pastilles s'enroulent au lieu de défiler */
+    .modal-b .pill-select{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}
+    .logements-bar{flex-direction:column;align-items:stretch}
+    .logements-bar>select{min-width:0;width:100%}
+    textarea{resize:none}
+    .empty{padding:40px 16px}
+    /* MODALES plein écran — IMPORTANT : [open] seulement, sinon les modales fermées recouvrent la page */
+    dialog[open]:not(.lightbox){width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;position:fixed;inset:0;border-radius:0;display:flex;flex-direction:column}
+    .modal-h{flex:none;padding-top:max(16px,var(--safe-t));padding-left:max(18px,var(--safe-l));padding-right:max(18px,var(--safe-r))}
+    .modal-b{flex:1;min-height:0;max-height:none;padding:18px max(16px,var(--safe-r)) 24px max(16px,var(--safe-l))}
+    .modal-f{flex:none;background:var(--panel);padding-left:max(18px,var(--safe-l));padding-right:max(18px,var(--safe-r));padding-bottom:max(16px,var(--safe-b))}
+    .modal-f .btn{flex:1}
+    .admin-actions{flex-direction:column}
+    .admin-actions .btn,.admin-actions label.btn{width:100%}
+  }
+  @media (max-height:520px) and (orientation:landscape){
+    #login{justify-content:flex-start}
+    #login .logo-wrap{margin-bottom:12px}
+    #login p.sign{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="login" style="display:none">
+  <div class="logo-wrap">
+    <svg class="logo-door" style="width:48px;height:56px" viewBox="0 0 34 40" aria-hidden="true"><rect x="2" y="2" width="26" height="36" rx="1" fill="none" stroke="#c6a568" stroke-width="2.5"/><circle cx="22" cy="21" r="2.2" fill="#c6a568"/></svg>
+    <div><div class="name" style="font-weight:700;letter-spacing:4px;font-size:22px">DOOR ON</div>
+    <div style="font-size:9px;letter-spacing:3px;color:var(--gold);font-weight:600;margin-top:4px">SERVICES &amp; MAINTENANCE</div></div>
+  </div>
+  <div class="tabs">
+    <button id="tabClient" class="active" onclick="setTab('client')">Conciergerie</button>
+    <button id="tabAdmin" onclick="setTab('admin')">Admin DOOR ON</button>
+  </div>
+  <div class="card">
+    <div id="paneClient">
+      <label for="inClient">Code d'accès de votre conciergerie</label>
+      <input id="inClient" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" oninput="clearErr()" onkeydown="if(event.key==='Enter')doLoginClient()">
+      <button class="btn btn-primary" style="width:100%;margin-top:16px" onclick="doLoginClient()">Se connecter</button>
+    </div>
+    <div id="paneAdmin" style="display:none">
+      <label for="inAdmin">Mot de passe administrateur</label>
+      <input id="inAdmin" type="password" placeholder="••••••" autocomplete="current-password" enterkeyhint="go" oninput="clearErr()" onkeydown="if(event.key==='Enter')doLoginAdmin()">
+      <button class="btn btn-primary" style="width:100%;margin-top:16px" onclick="doLoginAdmin()">Se connecter</button>
+    </div>
+    <div id="loginErr" class="err" role="alert"></div>
+  </div>
+  <p class="serif g sign">Vos logements. Notre attention. Votre tranquillité.</p>
+</section>
+
+<!-- APP -->
+<div id="appWrap" style="display:none">
+<header class="top">
+  <div class="brand">
+    <button id="burger" class="burger" onclick="openMenu()" style="display:none" aria-label="Ouvrir le menu">☰</button>
+    <svg class="logo-door" viewBox="0 0 34 40" aria-hidden="true"><rect x="2" y="2" width="26" height="36" rx="1" fill="none" stroke="#c6a568" stroke-width="2.5"/><circle cx="22" cy="21" r="2.2" fill="#c6a568"/></svg>
+    <div><div class="name">DOOR ON</div><div class="sub">SERVICES &amp; MAINTENANCE</div></div>
+  </div>
+  <div class="session">
+    <span class="who" id="whoLabel"></span>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">Déconnexion</button>
+  </div>
+</header>
+<main><div id="app"></div></main>
+<footer>DOOR ON — <span class="g">Vos logements. Notre attention. Votre tranquillité.</span></footer>
+</div>
+
+<!-- MENU ADMIN -->
+<div id="drawerOverlay" class="drawer-overlay" onclick="closeMenu()"></div>
+<nav id="drawer" class="drawer" aria-label="Menu administrateur">
+  <div class="drawer-head"><div class="name" style="letter-spacing:3px;font-weight:700">DOOR ON</div>
+    <div style="font-size:9px;letter-spacing:3px;color:var(--gold);font-weight:600;margin-top:3px">ESPACE ADMIN</div>
+    <button class="close" onclick="closeMenu()" aria-label="Fermer le menu">×</button></div>
+  <a class="drawer-item" data-sec="dashboard" onclick="goSection('dashboard')">📊 Tableau de bord</a>
+  <a class="drawer-item" data-sec="interventions" onclick="goSection('interventions')">🧰 Interventions</a>
+  <a class="drawer-item" data-sec="planning" onclick="goSection('planning')">📅 À planifier</a>
+  <a class="drawer-item" data-sec="done" onclick="goSection('done')">✅ Terminées</a>
+  <a class="drawer-item" data-sec="clients" onclick="goSection('clients')">👥 Clients &amp; logements</a>
+</nav>
+
+<!-- LIGHTBOX -->
+<dialog id="lightbox" class="lightbox" aria-label="Photo">
+  <button class="lb-close" onclick="closeLightbox()" aria-label="Fermer">×</button>
+  <div class="lb-wrap"><img id="lightbox-img" src="" alt="Photo de l'intervention"></div>
+</dialog>
+
+<!-- MODALS -->
+<dialog id="newModal" aria-labelledby="newModalT">
+  <div class="modal-h"><strong id="newModalT">Déclarer une intervention</strong><button class="close" onclick="newModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b">
+    <label for="f_logement">Logement concerné</label><select id="f_logement"></select>
+    <label for="f_type">Type de problème</label>
+    <select id="f_type"><option>Plomberie</option><option>Électricité</option><option>Serrurerie</option><option>Électroménager</option><option>Peinture / remise en état</option><option>Chauffage / clim</option><option>Ménage renforcé</option><option>Autre</option></select>
+    <label>Niveau d'urgence</label>
+    <div class="pill-select" id="f_urg"><button type="button" class="sel" data-v="Normale" onclick="pickUrg(this)">Normale</button><button type="button" data-v="Haute" onclick="pickUrg(this)">Haute (bloquant)</button></div>
+    <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex : fuite sous l'évier, un voyageur arrive demain à 15h..."></textarea>
+    <label>Photos du problème</label>
+    <label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📸 Ajouter des photos<input type="file" id="f_photos" accept="image/*" multiple style="display:none" onchange="previewPhotos(this)"></label>
+    <div class="thumbs" id="f_preview"></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" onclick="newModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitNew()">Envoyer</button></div>
+</dialog>
+
+<dialog id="clientModal" aria-labelledby="clientModalT">
+  <div class="modal-h"><strong id="clientModalT">Nouveau client</strong><button class="close" onclick="clientModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b">
+    <label for="c_raison">Raison sociale *</label><input id="c_raison" placeholder="Ex : Conciergerie Le Cocon">
+    <label for="c_nom">Nom</label><input id="c_nom" autocomplete="off"><label for="c_prenom">Prénom</label><input id="c_prenom" autocomplete="off">
+    <label for="c_tel">Téléphone</label><input id="c_tel" type="tel" inputmode="tel" autocomplete="off"><label for="c_email">Mail</label><input id="c_email" type="email" inputmode="email" autocomplete="off">
+    <label for="c_code">Code d'accès client *</label><input id="c_code" placeholder="Ex : COCON" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" style="text-transform:uppercase">
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" onclick="clientModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitClient()">Enregistrer</button></div>
+</dialog>
+
+<dialog id="logModal" aria-labelledby="logModalT">
+  <div class="modal-h"><strong id="logModalT">Nouveau logement</strong><button class="close" onclick="logModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b">
+    <label for="lg_nom">Nom du logement *</label><input id="lg_nom" placeholder="Ex : Studio Port">
+    <label for="lg_adr">Adresse complète *</label><input id="lg_adr" placeholder="Ex : 4 quai Neuf, 69002 Lyon">
+    <label for="lg_comp">Complément d'adresse</label><input id="lg_comp" placeholder="Bâtiment, résidence, interphone">
+    <label for="lg_etage">Étage</label><input id="lg_etage"><label for="lg_code">Code / accès</label><input id="lg_code">
+    <label for="lg_note">Note</label><textarea id="lg_note" placeholder="Consignes, infos utiles..."></textarea>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" onclick="logModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitLogement()">Enregistrer</button></div>
+</dialog>
+
+<dialog id="detailModal" aria-labelledby="d_title">
+  <div class="modal-h"><strong id="d_title">Intervention</strong><button class="close" onclick="detailModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b" id="d_body"></div>
+  <div class="modal-f" id="d_footer"></div>
+</dialog>
+
+<div id="loader"><div class="spin"></div></div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const SB = createClient("https://pjxtthbbuhdzkditwnqk.supabase.co","sb_publishable_S3e20eWW3a_6vbXc-q04mg_4KLD9GLG");
+
+const STATUSES=["Reçu","Planifié","En cours","Terminé"];
+const statusClass={"Reçu":"t-recu","Planifié":"t-planifie","En cours":"t-cours","Terminé":"t-termine"};
+const $=id=>document.getElementById(id);
+const loader=on=>$("loader").classList.toggle("on",on);
+/* échappement HTML — appliqué à TOUTE donnée issue de la base */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fail=e=>alert("Erreur : "+((e&&e.message)||e||"réessayez"));
+
+let session=JSON.parse(localStorage.getItem("dooron_session")||"null");
+let CLIENTS=[], DATA=[];
+let filter="Tous", logFilter="Tous", sortMode="priorite", adminSection="dashboard";
+let newPhotos=[], urg="Normale", logTargetClient=null, busy=false;
+
+const isAdmin=()=>session&&session.role==="admin";
+const clientOf=id=>CLIENTS.find(c=>c.id===id);
+const logObj=lid=>{for(const c of CLIENTS){const l=(c.logements||[]).find(x=>x.id===lid);if(l)return l;}return null;}
+const logName=lid=>{const l=logObj(lid);return l?l.nom:"?";}
+const logFull=lid=>{const l=logObj(lid);return l?l.nom+" — "+(l.adr||""):"?";}
+
+/* ---------- LOGIN ---------- */
+let tab="client";
+window.clearErr=()=>{$("loginErr").textContent="";};
+window.setTab=t=>{tab=t;$("tabClient").classList.toggle("active",t==="client");$("tabAdmin").classList.toggle("active",t==="admin");
+  $("paneClient").style.display=t==="client"?"":"none";$("paneAdmin").style.display=t==="admin"?"":"none";clearErr();};
+window.doLoginClient=async()=>{
+  const code=$("inClient").value.trim().toUpperCase();if(!code)return;
+  loader(true);const {data,error}=await SB.from("clients").select("id,raison").eq("code_acces",code).maybeSingle();loader(false);
+  if(error){$("loginErr").textContent="Connexion impossible, réessayez.";return;}
+  if(!data){$("loginErr").textContent="Code d'accès inconnu.";return;}
+  session={role:"client",id:data.id,raison:data.raison};localStorage.setItem("dooron_session",JSON.stringify(session));start();
+};
+window.doLoginAdmin=async()=>{
+  const pw=$("inAdmin").value;if(!pw)return;
+  loader(true);const {data,error}=await SB.from("app_config").select("value").eq("key","admin_password").maybeSingle();loader(false);
+  if(error){$("loginErr").textContent="Connexion impossible, réessayez.";return;}
+  if(!data||data.value!==pw){$("loginErr").textContent="Mot de passe incorrect.";return;}
+  session={role:"admin"};localStorage.setItem("dooron_session",JSON.stringify(session));start();
+};
+window.logout=()=>{localStorage.removeItem("dooron_session");session=null;showLogin();};
+function showLogin(){$("appWrap").style.display="none";$("login").style.display="";}
+
+/* ---------- CHARGEMENT ---------- */
+async function loadAll(){
+  loader(true);
+  const cl=await SB.from("clients").select("*, logements(*)").order("raison");
+  const iv=await SB.from("interventions").select("*, notes(*), photos(*)").order("created_at",{ascending:false});
+  loader(false);
+  if(cl.error||iv.error){fail(cl.error||iv.error);return false;}
+  CLIENTS=(cl.data||[]).map(c=>({...c,logements:(c.logements||[]).sort((a,b)=>a.nom.localeCompare(b.nom))}));
+  DATA=(iv.data||[]).map(d=>({...d,notes:(d.notes||[]).sort((a,b)=>a.created_at.localeCompare(b.created_at)),photos:d.photos||[]}));
+  return true;
+}
+async function refresh(){await loadAll();render();}
+
+/* ---------- RENDU ---------- */
+function visible(){return isAdmin()?DATA:DATA.filter(d=>d.client_id===session.id);}
+function statCount(s){return visible().filter(d=>d.statut===s).length;}
+function photosOf(d,quand){return d.photos.filter(p=>p.quand===quand).map(p=>p.url);}
+function imgTag(url){return `<img class="ph" data-full="${esc(url)}" src="${esc(url)}" loading="lazy" decoding="async" alt="photo" onerror="this.style.display='none'">`;}
+
+function card(d){
+  const u=d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':'<span class="urg u-normale">Normale</span>';
+  const av=photosOf(d,"avant"),ap=photosOf(d,"apres");
+  const thumbs=(av.length||ap.length)?`<div class="thumbs">${[...av.slice(0,3),...ap.slice(0,3)].map(imgTag).join("")}</div>`:"";
+  const cl=isAdmin()?`<div class="client-line">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:"";
+  return `<div class="card clickable" onclick="openDetail('${d.id}')">
+    <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${u}</div>${cl}
+    <h3>${esc(d.type)}</h3><div class="meta">🏠 ${esc(logName(d.logement_id))}</div>
+    <div style="font-size:14px">${esc(d.description||"")}</div>
+    <div class="meta" style="margin-top:8px">📨 Reçu le ${fmtD(d.created_at)}</div>
+    ${d.rdv?`<div class="meta">📅 ${fmtDT(d.rdv)}</div>`:""}${thumbs}
+    <div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openDetail('${d.id}')">${isAdmin()?"Gérer":"Voir le suivi"}</button></div>
+  </div>`;
+}
+function sortList(list){const a=[...list];
+  if(sortMode==="recent")a.sort((x,y)=>y.created_at.localeCompare(x.created_at));
+  else if(sortMode==="ancien")a.sort((x,y)=>x.created_at.localeCompare(y.created_at));
+  else a.sort((x,y)=>(x.statut==="Terminé")-(y.statut==="Terminé")||(y.urgence==="Haute")-(x.urgence==="Haute"));
+  return a;}
+
+function render(){
+  if(!session){showLogin();return;}
+  // session client devenue invalide (client supprimé) -> déconnexion propre
+  if(!isAdmin()&&!clientOf(session.id)&&CLIENTS.length){alert("Votre accès n'est plus valide. Reconnectez-vous.");logout();return;}
+  $("login").style.display="none";$("appWrap").style.display="";
+  $("whoLabel").textContent=isAdmin()?"🛠️ Admin DOOR ON":"🏠 "+session.raison;
+  $("burger").style.display=isAdmin()?"":"none";
+  document.querySelectorAll('.drawer-item[data-sec]').forEach(a=>a.classList.toggle('active',a.dataset.sec===adminSection));
+  const list0=visible();
+  const statsHtml=STATUSES.map(s=>`<div class="stat"><b>${statCount(s)}</b><span>${s}</span></div>`).join("");
+  let html="";
+  if(isAdmin()){
+    if(adminSection==="dashboard")html+=renderDashboard(list0);
+    else if(adminSection==="clients"){html+=`<p class="hello">Espace admin</p><h1 class="page">Clients &amp; logements</h1>`+renderClients(true);}
+    else if(adminSection==="planning"){html+=`<p class="hello">Espace admin</p><h1 class="page">À planifier</h1>`;
+      let l=sortList(list0.filter(d=>d.statut==="Reçu"||d.statut==="Planifié"));
+      html+=`<div class="grid">${l.length?l.map(card).join(""):'<div class="empty">Rien à planifier pour le moment 🎉</div>'}</div>`;}
+    else if(adminSection==="done"){html+=`<p class="hello">Espace admin</p><h1 class="page">Interventions terminées</h1>`;
+      let l=list0.filter(d=>d.statut==="Terminé").sort((a,b)=>b.created_at.localeCompare(a.created_at));
+      html+=`<div class="grid">${l.length?l.map(card).join(""):'<div class="empty">Aucune intervention terminée pour le moment.</div>'}</div>`;}
+    else{
+      html+=`<p class="hello">Espace technicien</p><h1 class="page">Toutes les interventions</h1>
+        <div class="toolbar"><div class="stats">${statsHtml}</div>
+        <div class="pill-select">${["Tous",...STATUSES].map(s=>`<button class="${filter===s?'sel':''}" onclick="setFilter('${s}')">${s}</button>`).join("")}</div></div>
+        <div class="logements-bar"><span class="filter-lbl">Logement :</span>
+          <select onchange="setLog(this.value)"><option value="Tous">Tous les logements</option>
+          ${CLIENTS.map(c=>`<optgroup label="${esc(c.raison)}">${c.logements.map(l=>`<option value="${l.id}" ${logFilter===l.id?'selected':''}>${esc(l.nom)}</option>`).join("")}</optgroup>`).join("")}</select>
+          <span class="filter-lbl">Trier :</span>${sortSelect()}</div>`;
+      let l=filter==="Tous"?list0:list0.filter(d=>d.statut===filter);
+      if(logFilter!=="Tous")l=l.filter(d=>d.logement_id===logFilter);
+      l=sortList(l);
+      html+=`<div class="grid">${l.length?l.map(card).join(""):'<div class="empty">Aucune intervention.</div>'}</div>`;
+    }
+  } else {
+    const c=clientOf(session.id)||{logements:[]};
+    html+=`<p class="hello">Portail conciergerie</p><h1 class="page">${esc(session.raison)}</h1>
+      <div class="toolbar"><div class="stats">${statsHtml}</div><button class="btn btn-primary" onclick="openNew()">+ Déclarer une intervention</button></div>
+      <div class="logements-bar"><span class="filter-lbl">Logement :</span>
+        <select onchange="setLog(this.value)"><option value="Tous">Tous mes logements (${c.logements.length})</option>
+        ${c.logements.map(l=>`<option value="${l.id}" ${logFilter===l.id?'selected':''}>${esc(l.nom)}</option>`).join("")}</select>
+        <span class="filter-lbl">Trier :</span>${sortSelect()}</div>
+      <div class="pill-select"><span class="filter-lbl" style="align-self:center">État :</span>
+        ${["Tous",...STATUSES].map(s=>`<button class="${filter===s?'sel':''}" onclick="setFilter('${s}')">${s}</button>`).join("")}</div>
+      <div style="height:16px"></div>`;
+    let l=logFilter==="Tous"?list0:list0.filter(d=>d.logement_id===logFilter);
+    if(filter!=="Tous")l=l.filter(d=>d.statut===filter);
+    l=sortList(l);
+    html+=`<div class="grid">${l.length?l.map(card).join(""):'<div class="empty">Aucune intervention. Appuyez sur « Déclarer une intervention ».</div>'}</div>`;
+  }
+  $("app").innerHTML=html;
+}
+function sortSelect(){return `<select onchange="setSort(this.value)">
+  <option value="priorite" ${sortMode==='priorite'?'selected':''}>Priorité</option>
+  <option value="recent" ${sortMode==='recent'?'selected':''}>Plus récentes</option>
+  <option value="ancien" ${sortMode==='ancien'?'selected':''}>Plus anciennes</option></select>`;}
+
+function renderDashboard(list){
+  const n=s=>list.filter(d=>d.statut===s).length;
+  const urgents=list.filter(d=>d.urgence==="Haute"&&d.statut!=="Terminé");
+  const big=(v,l,c)=>`<div class="stat" style="border-top:3px solid ${c}"><b>${v}</b><span>${l}</span></div>`;
+  const parClient=CLIENTS.map(c=>({nom:c.raison,n:list.filter(d=>d.client_id===c.id).length,o:list.filter(d=>d.client_id===c.id&&d.statut!=="Terminé").length})).sort((a,b)=>b.o-a.o);
+  const types={};list.forEach(d=>types[d.type]=(types[d.type]||0)+1);
+  const parType=Object.entries(types).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...parType.map(t=>t[1]));
+  return `<p class="hello">Espace admin</p><h1 class="page">Tableau de bord</h1>
+    <div class="stats-dash">${big(list.length,"Au total","var(--gold)")}${big(urgents.length,"Urgentes","var(--danger)")}${big(n("En cours"),"En cours","var(--gold-l)")}${big(n("Reçu"),"Nouvelles","var(--info)")}${big(n("Terminé"),"Terminées","var(--ok)")}</div>
+    <div class="grid">
+      <div class="card"><div class="section-title" style="margin:0 0 12px">Par client</div>
+        ${parClient.map(c=>`<div class="dash-row"><span class="l">${esc(c.nom)}</span><span class="v">${c.o} ouverte(s) · ${c.n}</span></div>`).join("")||'<div class="meta">Aucun client.</div>'}</div>
+      <div class="card"><div class="section-title" style="margin:0 0 12px">Par type</div>
+        ${parType.map(([t,v])=>`<div style="margin-bottom:10px"><div class="dash-row" style="border:0;padding:0 0 3px;font-size:13px"><span class="l">${esc(t)}</span><span class="v">${v}</span></div><div style="height:7px;border-radius:4px;background:var(--line)"><div style="height:100%;width:${Math.round(v/mx*100)}%;background:var(--gold);border-radius:4px"></div></div></div>`).join("")||'<div class="meta">—</div>'}</div>
+    </div>
+    <div class="section-title" style="margin:28px 0 12px">⚠️ À traiter en priorité</div>
+    ${urgents.length?`<div class="grid">${urgents.map(card).join("")}</div>`:'<div class="empty" style="padding:30px">Aucune intervention urgente. Tout est sous contrôle 👍</div>'}`;
+}
+function renderClients(page){
+  let h=`<div class="row" style="margin:${page?'0':'28px'} 0 12px">${page?'<span></span>':'<div class="section-title" style="margin:0">Clients</div>'}<button class="btn btn-primary btn-sm" onclick="addClient()">+ Nouveau client</button></div><div class="grid">`;
+  CLIENTS.forEach(c=>{
+    h+=`<div class="card">
+      <div class="row"><div class="client-line">${esc([c.prenom,c.nom].filter(Boolean).join(' ')||'—')}${c.tel?' · '+esc(c.tel):''}</div>
+        <button class="icon-btn" onclick="delClient('${c.id}')" aria-label="Supprimer le client">🗑</button></div>
+      <h3>${esc(c.raison)}</h3>
+      <div class="meta">🔑 Code : <b style="color:var(--gold)">${esc(c.code_acces)}</b>${c.email?' · ✉️ '+esc(c.email):''}</div>
+      <div class="meta">${c.logements.length} logement(s)</div>
+      ${c.logements.map(l=>{const full=[l.adr,l.complement].filter(Boolean).join(", ");return `<div class="note"><div class="row"><small>🏠 ${esc(l.nom)}</small><button class="icon-btn" style="width:30px;height:30px;font-size:13px" onclick="delLogement('${l.id}')" aria-label="Supprimer le logement">✕</button></div>${esc(l.adr||'')}${l.etage?' · '+esc(l.etage):''}${l.code?'<br>🔑 '+esc(l.code):''}${l.note?'<br>📝 '+esc(l.note):''}<div class="admin-actions">${navLinks(full||l.adr)}</div></div>`;}).join("")}
+      <div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="addLogement('${c.id}')">+ Ajouter un logement</button></div>
+    </div>`;
+  });
+  return h+'</div>';
+}
+
+/* ---------- ACTIONS ---------- */
+window.setFilter=f=>{filter=f;render();};
+window.setLog=l=>{logFilter=l;render();};
+window.setSort=s=>{sortMode=s;render();};
+window.openMenu=()=>{$("drawer").classList.add("open");$("drawerOverlay").classList.add("open");$("burger").setAttribute("aria-expanded","true");};
+window.closeMenu=()=>{$("drawer").classList.remove("open");$("drawerOverlay").classList.remove("open");$("burger").setAttribute("aria-expanded","false");};
+window.goSection=s=>{adminSection=s;closeMenu();window.scrollTo(0,0);render();};
+
+/* lightbox (dialog => top layer, Escape + scroll lock natifs) */
+window.openLightbox=src=>{const d=$("lightbox");$("lightbox-img").src=src;if(!d.open)d.showModal();};
+window.closeLightbox=()=>{const d=$("lightbox");$("lightbox-img").src="";if(d.open)d.close();};
+$("lightbox").addEventListener("click",e=>{if(e.target.id==="lightbox")closeLightbox();});
+// délégation : tap sur une vignette ouvre la lightbox sans déclencher la carte
+document.addEventListener("click",e=>{const im=e.target.closest("img.ph");if(im){e.stopPropagation();openLightbox(im.dataset.full);}});
+// Échap ferme le menu admin
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
+// helper : ouvrir une modale en repartant du haut
+function openM(m){m.showModal();const b=m.querySelector('.modal-b');if(b)b.scrollTop=0;}
+
+/* clients / logements */
+window.addClient=()=>{["c_raison","c_nom","c_prenom","c_tel","c_email","c_code"].forEach(i=>$(i).value="");openM(clientModal);};
+window.submitClient=async()=>{
+  if(busy)return;
+  const raison=$("c_raison").value.trim(),code=$("c_code").value.trim().toUpperCase();
+  if(!raison){alert("Raison sociale obligatoire.");return;}if(!code){alert("Code d'accès obligatoire.");return;}
+  busy=true;loader(true);
+  try{
+    const {error}=await SB.from("clients").insert({raison,nom:$("c_nom").value.trim(),prenom:$("c_prenom").value.trim(),tel:$("c_tel").value.trim(),email:$("c_email").value.trim(),code_acces:code});
+    if(error)throw new Error(/duplicate/i.test(error.message)?"Ce code d'accès est déjà utilisé.":error.message);
+    clientModal.close();await refresh();
+  }catch(e){fail(e);}finally{loader(false);busy=false;}
+};
+window.delClient=async id=>{const c=clientOf(id);if(!c||!confirm(`Supprimer « ${c.raison} » ?\nTous ses logements et interventions seront supprimés.`))return;
+  loader(true);const {error}=await SB.from("clients").delete().eq("id",id);loader(false);if(error)return fail(error);refresh();};
+window.addLogement=cid=>{logTargetClient=cid;["lg_nom","lg_adr","lg_comp","lg_etage","lg_code","lg_note"].forEach(i=>$(i).value="");openM(logModal);};
+window.submitLogement=async()=>{
+  if(busy)return;
+  const nom=$("lg_nom").value.trim(),adr=$("lg_adr").value.trim();
+  if(!nom){alert("Nom du logement obligatoire.");return;}if(!adr){alert("Adresse obligatoire.");return;}
+  busy=true;loader(true);
+  try{
+    const {error}=await SB.from("logements").insert({client_id:logTargetClient,nom,adr,complement:$("lg_comp").value.trim(),etage:$("lg_etage").value.trim(),code:$("lg_code").value.trim(),note:$("lg_note").value.trim()});
+    if(error)throw error;logModal.close();await refresh();
+  }catch(e){fail(e);}finally{loader(false);busy=false;}
+};
+window.delLogement=async id=>{if(!confirm("Supprimer ce logement et ses interventions ?"))return;
+  loader(true);const {error}=await SB.from("logements").delete().eq("id",id);loader(false);if(error)return fail(error);refresh();};
+
+/* intervention (client) */
+window.openNew=()=>{
+  const c=clientOf(session.id);
+  if(!c){alert("Session expirée, reconnectez-vous.");return logout();}
+  if(!c.logements.length){alert("Aucun logement n'est encore associé à votre compte. Contactez DOOR ON pour en ajouter.");return;}
+  $("f_logement").innerHTML=c.logements.map(l=>`<option value="${l.id}">${esc(l.nom)}${l.adr?" — "+esc(l.adr):""}</option>`).join("");
+  newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach((b,i)=>b.classList.toggle("sel",i===0));openM(newModal);};
+window.pickUrg=b=>{[...b.parentNode.children].forEach(x=>x.classList.remove("sel"));b.classList.add("sel");urg=b.dataset.v;};
+window.previewPhotos=inp=>{newPhotos=[...inp.files];$("f_preview").innerHTML="";newPhotos.forEach(f=>{const r=new FileReader();r.onload=e=>{const im=document.createElement("img");im.src=e.target.result;$("f_preview").appendChild(im);};r.readAsDataURL(f);});};
+window.submitNew=async()=>{
+  if(busy)return;
+  if(!$("f_logement").value){alert("Choisissez un logement.");return;}
+  busy=true;loader(true);
+  try{
+    const {data,error}=await SB.from("interventions").insert({client_id:session.id,logement_id:$("f_logement").value,type:$("f_type").value,urgence:urg,description:$("f_desc").value.trim()||"(pas de description)",statut:"Reçu"}).select().single();
+    if(error)throw error;
+    if(newPhotos.length)await uploadPhotos(data.id,"avant",newPhotos);
+    newModal.close();await refresh();
+  }catch(e){fail(e);}finally{loader(false);busy=false;}
+};
+
+/* upload photos */
+const OKEXT=["jpg","jpeg","png","webp","heic","heif","gif"];
+async function uploadPhotos(interId,quand,files){
+  let ko=0;
+  for(let i=0;i<files.length;i++){
+    const f=files[i];let ext=(f.name.split(".").pop()||"").toLowerCase();if(!OKEXT.includes(ext))ext="jpg";
+    const path=`${interId}/${quand}-${Date.now()}-${i}.${ext}`;
+    const up=await SB.storage.from("photos").upload(path,f,{upsert:true,contentType:f.type||undefined});
+    if(up.error){ko++;continue;}
+    const {data}=SB.storage.from("photos").getPublicUrl(path);
+    const ins=await SB.from("photos").insert({intervention_id:interId,quand,url:data.publicUrl});
+    if(ins.error)ko++;
+  }
+  if(ko)alert(ko+" photo(s) n'ont pas pu être envoyées. Réessayez avec une connexion stable.");
+}
+window.addPhotos=async(id,quand,inp)=>{const files=[...inp.files];if(!files.length)return;if(busy)return;busy=true;loader(true);try{await uploadPhotos(id,quand,files);await refresh();openDetail(id);}catch(e){fail(e);}finally{loader(false);busy=false;}};
+
+/* détail */
+window.openDetail=id=>{
+  const d=DATA.find(x=>x.id===id);if(!d)return;const admin=isAdmin();
+  $("d_title").textContent=d.type;
+  const idx=STATUSES.indexOf(d.statut);
+  const steps=`<div class="steps">${STATUSES.map((s,i)=>`<div class="s ${i<=idx?'on':''}"></div>`).join("")}</div><div class="row" style="font-size:12px;color:var(--muted);margin-top:6px"><span>Reçu</span><span>Terminé</span></div>`;
+  const av=photosOf(d,"avant"),ap=photosOf(d,"apres");
+  const gal=arr=>arr.length?`<div class="gal">${arr.map(imgTag).join("")}</div>`:'<div class="noph">Aucune photo</div>';
+  const ba=`<div class="ba"><div class="box"><small>AVANT (${av.length})</small>${gal(av)}</div><div class="box"><small>APRÈS (${ap.length})</small>${gal(ap)}</div></div>`;
+  const notes=d.notes.length?d.notes.map(n=>`<div class="note"><small>DOOR ON</small>${esc(n.texte)}</div>`).join(""):'<div class="meta">Aucune note pour l\'instant.</div>';
+  const l=logObj(d.logement_id);
+  let access="";
+  if(admin&&l){const full=[l.adr,l.complement].filter(Boolean).join(", ");
+    if(l.complement)access+=`<div class="note"><small>Complément</small>${esc(l.complement)}</div>`;
+    if(l.etage)access+=`<div class="note"><small>Étage</small>${esc(l.etage)}</div>`;
+    if(l.code)access+=`<div class="note"><small>Code / accès</small>${esc(l.code)}</div>`;
+    if(l.note)access+=`<div class="note"><small>Note</small>${esc(l.note)}</div>`;
+    access+=`<div class="admin-actions">${navLinks(full||l.adr)}</div>`;}
+  $("d_body").innerHTML=`
+    <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':''}</div>
+    ${admin?`<div class="client-line" style="margin-top:12px">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:""}
+    <div class="meta" style="margin-top:6px">🏠 ${esc(logFull(d.logement_id))}</div>${access}${steps}
+    <label>Problème signalé</label><div>${esc(d.description||"")}</div>
+    ${d.rdv?`<label>Rendez-vous</label><div>📅 ${fmtDT(d.rdv)}</div>`:""}
+    <label>Photos avant / après</label>${ba}
+    <div class="admin-actions"><label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📸 ${admin?"Photos APRÈS":"Ajouter des photos"}<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos('${d.id}','${admin?"apres":"avant"}',this)"></label></div>
+    <label>Suivi</label>${notes}
+    ${admin?adminControls(d):""}`;
+  $("d_footer").innerHTML=`<button class="btn btn-ghost" onclick="detailModal.close()">Fermer</button>`;
+  if(!detailModal.open)detailModal.showModal();
+  $("d_body").scrollTop=0;
+};
+function adminControls(d){return `<div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">
+  <label>Changer le statut</label><div class="pill-select">${STATUSES.map(s=>`<button class="${d.statut===s?'sel':''}" onclick="setStatus('${d.id}','${s}')">${s}</button>`).join("")}</div>
+  <label>Date de rendez-vous</label><input type="datetime-local" value="${d.rdv?toLocalInput(d.rdv):''}" onchange="setRdv('${d.id}',this.value)">
+  <label for="newnote">Ajouter une note (visible par le client)</label><textarea id="newnote" placeholder="Ex : pièce commandée, intervention jeudi matin..."></textarea>
+  <div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="addNote('${d.id}')">+ Ajouter la note</button></div></div>`;}
+window.setStatus=async(id,s)=>{if(busy)return;busy=true;loader(true);const {error}=await SB.from("interventions").update({statut:s}).eq("id",id);loader(false);busy=false;if(error)return fail(error);await refresh();openDetail(id);};
+window.setRdv=async(id,v)=>{if(busy)return;const d=DATA.find(x=>x.id===id);const iso=v?new Date(v).toISOString():null;const patch={rdv:iso};
+  if(v&&d.statut==="Reçu")patch.statut="Planifié";if(!v&&d.statut==="Planifié")patch.statut="Reçu";
+  busy=true;loader(true);const {error}=await SB.from("interventions").update(patch).eq("id",id);loader(false);busy=false;if(error)return fail(error);await refresh();openDetail(id);};
+window.addNote=async id=>{if(busy)return;const t=$("newnote").value.trim();if(!t)return;busy=true;loader(true);const {error}=await SB.from("notes").insert({intervention_id:id,texte:t});loader(false);busy=false;if(error)return fail(error);await refresh();openDetail(id);};
+
+/* utils */
+function navLinks(adr){if(!adr)return"";const m="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(adr);const w="https://waze.com/ul?q="+encodeURIComponent(adr)+"&navigate=yes";return `<a href="${esc(m)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none">📍 Google Maps</a><a href="${esc(w)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none">🚗 Waze</a>`;}
+function fmtD(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleDateString("fr-FR");}
+function fmtDT(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:'2-digit',minute:'2-digit'});}
+function toLocalInput(iso){const d=new Date(iso);if(isNaN(d))return"";const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;}
+// remonter le champ focalisé au-dessus du clavier mobile
+document.addEventListener("focusin",e=>{if(e.target.closest("dialog")&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:"center",behavior:"smooth"}),300);});
+
+/* start */
+async function start(){await loadAll();render();}
+if(session)start();else showLogin();
+</script>
+</body>
+</html>
