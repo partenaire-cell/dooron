@@ -215,16 +215,15 @@
     #login .logo-wrap{margin-bottom:12px}
     #login p.sign{display:none}
   }
-  @page{margin:12mm}
+  #printArea{display:none}
+  @page{margin:14mm}
   @media print{
-    html,body{background:#fff}
-    body>*{display:none !important}
-    #devisViewModal{display:block !important;position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:none;box-shadow:none;background:#fff;border-radius:0}
-    #devisViewModal .modal-h,#devisViewModal .modal-f{display:none !important}
-    #devisViewModal .modal-b{max-height:none;overflow:visible;padding:0}
-    #devisViewModal::backdrop{display:none}
-    .doc{border-radius:0;padding:0;font-size:12px}
-    .doc,.doc *{ -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{background:#fff;margin:0;padding:0;width:auto;height:auto}
+    body.printing>*{display:none !important}
+    body.printing #printArea{display:block !important}
+    #printArea{width:100%}
+    #printArea .doc{width:100%;max-width:100%;margin:0;border-radius:0;padding:0;box-shadow:none;font-size:12px}
+    #printArea .doc,#printArea .doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
 </head>
@@ -863,7 +862,7 @@ window.viewDevis=id=>{const dv=DEVIS.find(x=>x.id===id);if(!dv)return;const c=cl
   let actions=`<button class="btn btn-primary" onclick="printDevis()">📄 Télécharger / Imprimer</button>`;
   if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-ghost" onclick="printDevis()">📄 PDF</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
   $("dv_doc_actions").innerHTML=actions;openM(devisViewModal);};
-window.printDevis=()=>{setTimeout(()=>window.print(),60);};
+window.printDevis=()=>{let p=$("printArea");if(!p){p=document.createElement("div");p.id="printArea";document.body.appendChild(p);}p.innerHTML=$("dv_doc").innerHTML;document.body.classList.add("printing");setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove("printing"),200);},80);};
 window.setDevisStatut=async(id,st)=>{if(busy)return;busy=true;loader(true);const {error}=await SB.from("devis").update({statut:st}).eq("id",id);loader(false);busy=false;if(error)return fail(error);devisViewModal.close();await refresh();const dv=DEVIS.find(x=>x.id===id);if(dv&&dv.intervention_id)openDetail(dv.intervention_id);};
 
 /* ===== FINANCES (admin) ===== */
