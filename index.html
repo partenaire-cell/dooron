@@ -65,7 +65,10 @@
   .dash-row .l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dash-row .v{flex:none;white-space:nowrap;color:var(--muted);font-size:13px}
   .thumbs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .thumbs img,.gal img{width:70px;height:70px;object-fit:cover;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:var(--panel2)}
+  .thumbs img,.thumbs .mediathumb,.gal img,.gal .mediathumb{width:70px;height:70px;object-fit:cover;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:var(--panel2)}
+  .mediathumb{position:relative;overflow:hidden;display:inline-block}
+  .mediathumb video{width:100%;height:100%;object-fit:cover;border:0}
+  .playbadge{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;background:rgba(0,0,0,.32);pointer-events:none}
   .btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;font-size:14px;font-family:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .btn-primary{background:var(--gold);color:var(--navy)}
   .btn-primary:hover{background:var(--gold-l)}
@@ -101,7 +104,8 @@
   .ba .box small{color:var(--gold);display:block;margin-bottom:6px;font-weight:700;letter-spacing:1px}
   .ba .box .noph{color:var(--muted);font-size:12px;padding:14px 0}
   .gal{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-  .gal img{width:72px;height:72px;border-radius:7px}
+  .gal img,.gal .mediathumb{width:72px;height:72px;border-radius:7px}
+  .thumbs video{width:70px;height:70px;object-fit:cover;border-radius:9px;border:1px solid var(--line)}
   .logements-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
   .logements-bar>select{min-width:240px}
   .section-title{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;margin:28px 0 12px}
@@ -131,7 +135,7 @@
   dialog.lightbox{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;background:rgba(0,0,0,.93);border:0}
   dialog.lightbox::backdrop{background:rgba(0,0,0,.93)}
   .lightbox .lb-wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
-  .lightbox img{max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:85dvh;object-fit:contain;border-radius:10px}
+  .lightbox img,.lightbox video{max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:85dvh;object-fit:contain;border-radius:10px;background:#000}
   .lb-close{position:absolute;top:max(14px,var(--safe-t));right:max(14px,var(--safe-r));width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;font-size:26px;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center}
   #loader{position:fixed;inset:0;background:rgba(12,27,46,.6);display:none;align-items:center;justify-content:center;z-index:200}
   #loader.on{display:flex}
@@ -232,9 +236,9 @@
 </nav>
 
 <!-- LIGHTBOX -->
-<dialog id="lightbox" class="lightbox" aria-label="Photo">
+<dialog id="lightbox" class="lightbox" aria-label="Média">
   <button class="lb-close" onclick="closeLightbox()" aria-label="Fermer">×</button>
-  <div class="lb-wrap"><img id="lightbox-img" src="" alt="Photo de l'intervention"></div>
+  <div class="lb-wrap" id="lightbox-wrap"></div>
 </dialog>
 
 <!-- MODALS -->
@@ -247,8 +251,8 @@
     <label>Niveau d'urgence</label>
     <div class="pill-select" id="f_urg"><button type="button" class="sel" data-v="Normale" onclick="pickUrg(this)">Normale</button><button type="button" data-v="Haute" onclick="pickUrg(this)">Haute (bloquant)</button></div>
     <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex : fuite sous l'évier, un voyageur arrive demain à 15h..."></textarea>
-    <label>Photos du problème</label>
-    <label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📸 Ajouter des photos<input type="file" id="f_photos" accept="image/*" multiple style="display:none" onchange="previewPhotos(this)"></label>
+    <label>Photos / vidéos du problème</label>
+    <label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📎 Ajouter photos / vidéos<input type="file" id="f_photos" accept="image/*,video/*" multiple style="display:none" onchange="previewPhotos(this)"></label>
     <div class="thumbs" id="f_preview"></div>
   </div>
   <div class="modal-f"><button class="btn btn-ghost" onclick="newModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitNew()">Envoyer</button></div>
@@ -350,7 +354,11 @@ async function refresh(){await loadAll();render();}
 function visible(){return isAdmin()?DATA:DATA.filter(d=>d.client_id===session.id);}
 function statCount(s){return visible().filter(d=>d.statut===s).length;}
 function photosOf(d,quand){return d.photos.filter(p=>p.quand===quand).map(p=>p.url);}
-function imgTag(url){return `<img class="ph" data-full="${esc(url)}" src="${esc(url)}" loading="lazy" decoding="async" alt="photo" onerror="this.style.display='none'">`;}
+const isVideo=url=>/\.(mp4|mov|webm|m4v|ogg|ogv)(\?|#|$)/i.test(url||"");
+function imgTag(url){
+  if(isVideo(url))return `<span class="ph mediathumb" data-full="${esc(url)}" data-video="1"><video src="${esc(url)}#t=0.1" muted playsinline preload="metadata"></video><span class="playbadge">▶</span></span>`;
+  return `<img class="ph" data-full="${esc(url)}" src="${esc(url)}" loading="lazy" decoding="async" alt="photo" onerror="this.style.display='none'">`;
+}
 
 function card(d){
   const u=d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':'<span class="urg u-normale">Normale</span>';
@@ -487,11 +495,11 @@ window.closeMenu=()=>{$("drawer").classList.remove("open");$("drawerOverlay").cl
 window.goSection=s=>{adminSection=s;closeMenu();window.scrollTo(0,0);render();};
 
 /* lightbox (dialog => top layer, Escape + scroll lock natifs) */
-window.openLightbox=src=>{const d=$("lightbox");$("lightbox-img").src=src;if(!d.open)d.showModal();};
-window.closeLightbox=()=>{const d=$("lightbox");$("lightbox-img").src="";if(d.open)d.close();};
-$("lightbox").addEventListener("click",e=>{if(e.target.id==="lightbox")closeLightbox();});
-// délégation : tap sur une vignette ouvre la lightbox sans déclencher la carte
-document.addEventListener("click",e=>{const im=e.target.closest("img.ph");if(im){e.stopPropagation();openLightbox(im.dataset.full);}});
+window.openLightbox=(src,video)=>{const d=$("lightbox");$("lightbox-wrap").innerHTML=video?`<video src="${esc(src)}" controls autoplay playsinline></video>`:`<img src="${esc(src)}" alt="média">`;if(!d.open)d.showModal();};
+window.closeLightbox=()=>{const d=$("lightbox");$("lightbox-wrap").innerHTML="";if(d.open)d.close();};
+$("lightbox").addEventListener("click",e=>{if(e.target.id==="lightbox"||e.target.id==="lightbox-wrap")closeLightbox();});
+// délégation : tap sur une vignette (photo ou vidéo) ouvre la lightbox sans déclencher la carte
+document.addEventListener("click",e=>{const im=e.target.closest(".ph");if(im){e.stopPropagation();openLightbox(im.dataset.full,im.dataset.video==="1");}});
 // Échap ferme le menu admin
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
 // helper : ouvrir une modale en repartant du haut
@@ -540,7 +548,7 @@ window.openNew=()=>{
   $("f_logement").innerHTML=c.logements.map(l=>`<option value="${l.id}">${esc(l.nom)}${l.adr?" — "+esc(l.adr):""}</option>`).join("");
   newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach((b,i)=>b.classList.toggle("sel",i===0));openM(newModal);};
 window.pickUrg=b=>{[...b.parentNode.children].forEach(x=>x.classList.remove("sel"));b.classList.add("sel");urg=b.dataset.v;};
-window.previewPhotos=inp=>{newPhotos=[...inp.files];$("f_preview").innerHTML="";newPhotos.forEach(f=>{const r=new FileReader();r.onload=e=>{const im=document.createElement("img");im.src=e.target.result;$("f_preview").appendChild(im);};r.readAsDataURL(f);});};
+window.previewPhotos=inp=>{newPhotos=[...inp.files];$("f_preview").innerHTML="";newPhotos.forEach(f=>{const u=URL.createObjectURL(f);let el;if((f.type||"").startsWith("video")){el=document.createElement("video");el.src=u;el.muted=true;el.playsInline=true;}else{el=document.createElement("img");el.src=u;}$("f_preview").appendChild(el);});};
 window.submitNew=async()=>{
   if(busy)return;
   if(!$("f_logement").value){alert("Choisissez un logement.");return;}
@@ -554,7 +562,7 @@ window.submitNew=async()=>{
 };
 
 /* upload photos */
-const OKEXT=["jpg","jpeg","png","webp","heic","heif","gif"];
+const OKEXT=["jpg","jpeg","png","webp","heic","heif","gif","mp4","mov","webm","m4v","ogg","ogv"];
 async function uploadPhotos(interId,quand,files){
   let ko=0;
   for(let i=0;i<files.length;i++){
@@ -594,8 +602,8 @@ window.openDetail=id=>{
     <div class="meta" style="margin-top:6px">🏠 ${esc(logFull(d.logement_id))}</div>${access}${steps}
     <label>Problème signalé</label><div>${esc(d.description||"")}</div>
     ${d.rdv?`<label>Rendez-vous</label><div>📅 ${fmtDT(d.rdv)}</div>`:""}
-    <label>Photos avant / après</label>${ba}
-    <div class="admin-actions"><label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📸 ${admin?"Photos APRÈS":"Ajouter des photos"}<input type="file" accept="image/*" multiple style="display:none" onchange="addPhotos('${d.id}','${admin?"apres":"avant"}',this)"></label></div>
+    <label>Photos / vidéos avant / après</label>${ba}
+    <div class="admin-actions"><label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📎 ${admin?"Médias APRÈS":"Ajouter photos / vidéos"}<input type="file" accept="image/*,video/*" multiple style="display:none" onchange="addPhotos('${d.id}','${admin?"apres":"avant"}',this)"></label></div>
     <label>Suivi</label>${notes}
     ${admin?adminControls(d):""}`;
   $("d_footer").innerHTML=`<button class="btn btn-ghost" onclick="detailModal.close()">Fermer</button>`;
