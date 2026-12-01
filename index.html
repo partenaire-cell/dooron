@@ -399,6 +399,7 @@
 
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import html2pdf from "https://esm.sh/html2pdf.js@0.10.2";
 const SB = createClient("https://pjxtthbbuhdzkditwnqk.supabase.co","sb_publishable_S3e20eWW3a_6vbXc-q04mg_4KLD9GLG");
 
 const STATUSES=["Reçu","Planifié","En cours","Terminé"];
@@ -859,10 +860,23 @@ window.viewDevis=id=>{const dv=DEVIS.find(x=>x.id===id);if(!dv)return;const c=cl
     </div>
     <div class="foot">${esc(S.soc_raison||"DOOR ON")} · ${esc(S.soc_forme||"")} · SIRET ${esc(S.soc_siret||"")} · TVA ${esc(S.soc_tva||"")}</div>
   </div>`;
-  let actions=`<button class="btn btn-primary" onclick="printDevis()">📄 Télécharger / Imprimer</button>`;
-  if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-ghost" onclick="printDevis()">📄 PDF</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
+  let actions=`<button class="btn btn-ghost" onclick="printDevis()">🖨 Imprimer</button><button class="btn btn-primary" onclick="genPdf('${dv.id}')">📄 Télécharger le PDF</button>`;
+  if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-ghost" onclick="genPdf('${dv.id}')">📄 PDF</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
   $("dv_doc_actions").innerHTML=actions;openM(devisViewModal);};
 window.printDevis=()=>{let p=$("printArea");if(!p){p=document.createElement("div");p.id="printArea";document.body.appendChild(p);}p.innerHTML=$("dv_doc").innerHTML;document.body.classList.add("printing");setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove("printing"),200);},80);};
+window.genPdf=async id=>{
+  const dv=DEVIS.find(x=>x.id===id);if(!dv)return;
+  loader(true);
+  const holder=document.createElement("div");
+  holder.style.cssText="position:fixed;left:-9999px;top:0;width:820px;background:#fff";
+  holder.innerHTML=$("dv_doc").innerHTML;
+  const docEl=holder.querySelector(".doc");if(docEl){docEl.style.borderRadius="0";docEl.style.boxShadow="none";}
+  document.body.appendChild(holder);
+  try{
+    await new Promise(r=>setTimeout(r,120)); // laisser les polices/images se poser
+    await html2pdf().set({margin:[8,8,8,8],filename:"Devis-"+(dv.numero||"DOOR-ON")+".pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,backgroundColor:"#ffffff",useCORS:true},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}}).from(docEl).save();
+  }catch(e){fail(e);}finally{document.body.removeChild(holder);loader(false);}
+};
 window.setDevisStatut=async(id,st)=>{if(busy)return;busy=true;loader(true);const {error}=await SB.from("devis").update({statut:st}).eq("id",id);loader(false);busy=false;if(error)return fail(error);devisViewModal.close();await refresh();const dv=DEVIS.find(x=>x.id===id);if(dv&&dv.intervention_id)openDetail(dv.intervention_id);};
 
 /* ===== FINANCES (admin) ===== */
