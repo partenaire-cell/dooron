@@ -59,6 +59,7 @@
   .urg{font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;letter-spacing:.5px;white-space:nowrap;flex:none}
   .u-haute{background:rgba(255,118,118,.18);color:var(--danger)}
   .u-normale{background:rgba(255,255,255,.06);color:var(--muted)}
+  .u-faible{background:rgba(90,169,255,.15);color:var(--info)}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
   .client-line{font-size:12px;color:var(--gold);font-weight:600;margin-bottom:2px}
   .dash-row{display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -312,7 +313,7 @@
     <label for="f_type">Type de problème</label>
     <select id="f_type"><option>Plomberie</option><option>Électricité</option><option>Serrurerie</option><option>Électroménager</option><option>Peinture / remise en état</option><option>Chauffage / clim</option><option>Ménage renforcé</option><option>Autre</option></select>
     <label>Niveau d'urgence</label>
-    <div class="pill-select" id="f_urg"><button type="button" class="sel" data-v="Normale" onclick="pickUrg(this)">Normale</button><button type="button" data-v="Haute" onclick="pickUrg(this)">Haute (bloquant)</button></div>
+    <div class="pill-select" id="f_urg"><button type="button" data-v="Faible" onclick="pickUrg(this)">Faible</button><button type="button" class="sel" data-v="Normale" onclick="pickUrg(this)">Normale</button><button type="button" data-v="Haute" onclick="pickUrg(this)">Haute (bloquant)</button></div>
     <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex : fuite sous l'évier, un voyageur arrive demain à 15h..."></textarea>
     <label>Photos / vidéos du problème</label>
     <label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📎 Ajouter photos / vidéos<input type="file" id="f_photos" accept="image/*,video/*" multiple style="display:none" onchange="previewPhotos(this)"></label>
@@ -478,8 +479,10 @@ function imgTag(url){
   return `<img class="ph" data-full="${esc(url)}" src="${esc(url)}" loading="lazy" decoding="async" alt="photo" onerror="this.style.display='none'">`;
 }
 
+const urgBadge=u=>u==="Haute"?'<span class="urg u-haute">URGENT</span>':u==="Faible"?'<span class="urg u-faible">Faible</span>':'<span class="urg u-normale">Normale</span>';
+const urgRank=u=>u==="Haute"?0:u==="Normale"?1:2;
 function card(d){
-  const u=d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':'<span class="urg u-normale">Normale</span>';
+  const u=urgBadge(d.urgence);
   const av=photosOf(d,"avant"),ap=photosOf(d,"apres");
   const thumbs=(av.length||ap.length)?`<div class="thumbs">${[...av.slice(0,3),...ap.slice(0,3)].map(imgTag).join("")}</div>`:"";
   const cl=isAdmin()?`<div class="client-line">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:"";
@@ -496,7 +499,7 @@ function card(d){
 function sortList(list){const a=[...list];
   if(sortMode==="recent")a.sort((x,y)=>y.created_at.localeCompare(x.created_at));
   else if(sortMode==="ancien")a.sort((x,y)=>x.created_at.localeCompare(y.created_at));
-  else a.sort((x,y)=>(x.statut==="Terminé")-(y.statut==="Terminé")||(y.urgence==="Haute")-(x.urgence==="Haute"));
+  else a.sort((x,y)=>(x.statut==="Terminé")-(y.statut==="Terminé")||urgRank(x.urgence)-urgRank(y.urgence));
   return a;}
 
 function render(){
@@ -702,7 +705,7 @@ window.openNew=()=>{
   selectedLog=null;$("f_ponctuel_prix").textContent=fmtEUR(TARIF_PONCTUEL);
   $("f_logsearch").value="";$("f_loglist").innerHTML="";$("f_site_nom").value="";$("f_site_adr").value="";
   setNewMode(c.logements.length?"contrat":"ponctuel");
-  newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach((b,i)=>b.classList.toggle("sel",i===0));
+  newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach(b=>b.classList.toggle("sel",b.dataset.v===urg));
   filterLogList("");openM(newModal);};
 window.pickUrg=b=>{[...b.parentNode.children].forEach(x=>x.classList.remove("sel"));b.classList.add("sel");urg=b.dataset.v;};
 window.previewPhotos=inp=>{newPhotos=[...inp.files];$("f_preview").innerHTML="";newPhotos.forEach(f=>{const u=URL.createObjectURL(f);let el;if((f.type||"").startsWith("video")){el=document.createElement("video");el.src=u;el.muted=true;el.playsInline=true;}else{el=document.createElement("img");el.src=u;}$("f_preview").appendChild(el);});};
@@ -763,7 +766,7 @@ window.openDetail=id=>{
     access+=`<div class="admin-actions">${navLinks(full||l.adr)}</div>`;}
   else if(admin&&d.hors_forfait&&d.site_adresse){access=`<div class="admin-actions">${navLinks(d.site_adresse)}</div>`;}
   $("d_body").innerHTML=`
-    <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':''}</div>
+    <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${urgBadge(d.urgence)}</div>
     ${admin?`<div class="client-line" style="margin-top:12px">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:""}
     <div class="meta" style="margin-top:6px">🏠 ${esc(interLieuFull(d))}</div>${access}
     ${d.hors_forfait?`<div class="note"><small>Intervention ponctuelle (hors contrat)</small>Coût : <b style="color:var(--gold)">${fmtEUR(d.cout)}</b> — déplacement + main d'œuvre</div>`:""}
