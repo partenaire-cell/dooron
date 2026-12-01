@@ -98,6 +98,24 @@
   .note{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px;margin-top:8px}
   .note small{color:var(--gold);display:block;margin-bottom:3px;font-weight:600}
   .empty{color:var(--muted);text-align:center;padding:50px 16px;grid-column:1/-1}
+  .searchlist{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-height:240px;overflow:auto}
+  .searchlist .res{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;cursor:pointer;font-size:13px}
+  .searchlist .res:hover,.searchlist .res:active{border-color:var(--gold);background:var(--panel)}
+  .searchlist .res b{display:block;font-size:14px}
+  .searchlist .res small{color:var(--muted)}
+  .seg{display:flex;gap:6px;background:var(--navy2);border:1px solid var(--line);border-radius:12px;padding:5px;margin-top:6px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px;border-radius:9px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px}
+  .seg button.on{background:var(--gold);color:var(--navy)}
+  .devis-line{display:grid;grid-template-columns:1fr 54px 80px 28px;gap:6px;align-items:center;margin-bottom:6px}
+  .devis-line input{padding:9px 10px;font-size:14px}
+  .doc{background:#fff;color:#1a1a1a;border-radius:10px;padding:22px;font-size:13px;line-height:1.5}
+  .doc h2{margin:0 0 2px;font-size:20px;color:#0c1b2e}
+  .doc .muted2{color:#666}
+  .doc table{width:100%;border-collapse:collapse;margin:14px 0}
+  .doc th,.doc td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd}
+  .doc td.r,.doc th.r{text-align:right}
+  .doc .tot{display:flex;justify-content:flex-end;gap:30px;padding:3px 6px}
+  .badge-devis{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(198,165,104,.18);color:var(--gold-l)}
   .admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:start}
   .ba .box{background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:10px;text-align:center}
@@ -174,6 +192,14 @@
     #login .logo-wrap{margin-bottom:12px}
     #login p.sign{display:none}
   }
+  @media print{
+    body{background:#fff}
+    body>*{display:none !important}
+    #devisViewModal{display:block !important;position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:none;box-shadow:none;background:#fff}
+    #devisViewModal .modal-h,#devisViewModal .modal-f{display:none !important}
+    #devisViewModal .modal-b{max-height:none;overflow:visible;padding:0}
+    #devisViewModal::backdrop{display:none}
+  }
 </style>
 </head>
 <body>
@@ -233,6 +259,8 @@
   <a class="drawer-item" data-sec="planning" onclick="goSection('planning')">📅 À planifier</a>
   <a class="drawer-item" data-sec="done" onclick="goSection('done')">✅ Terminées</a>
   <a class="drawer-item" data-sec="clients" onclick="goSection('clients')">👥 Clients &amp; logements</a>
+  <a class="drawer-item" data-sec="finance" onclick="goSection('finance')">💶 Finances</a>
+  <a class="drawer-item" onclick="openSettings();closeMenu()">⚙️ Paramètres société</a>
 </nav>
 
 <!-- LIGHTBOX -->
@@ -245,7 +273,17 @@
 <dialog id="newModal" aria-labelledby="newModalT">
   <div class="modal-h"><strong id="newModalT">Déclarer une intervention</strong><button class="close" onclick="newModal.close()" aria-label="Fermer">×</button></div>
   <div class="modal-b">
-    <label for="f_logement">Logement concerné</label><select id="f_logement"></select>
+    <div class="seg"><button id="segContrat" class="on" type="button" onclick="setNewMode('contrat')">Logement du contrat</button><button id="segPonctuel" type="button" onclick="setNewMode('ponctuel')">Autre logement</button></div>
+    <div id="paneContrat">
+      <label for="f_logsearch">Logement concerné</label>
+      <input id="f_logsearch" placeholder="Rechercher un logement (nom, adresse)..." autocomplete="off" oninput="filterLogList(this.value)" onfocus="filterLogList(this.value)">
+      <div id="f_loglist" class="searchlist"></div>
+    </div>
+    <div id="panePonctuel" style="display:none">
+      <div class="note" style="margin-top:10px">⚠️ Logement <b>hors contrat</b> : intervention ponctuelle facturée <b style="color:var(--gold)"><span id="f_ponctuel_prix"></span></b> (déplacement + main d'œuvre), ajoutée à vos coûts du mois.</div>
+      <label for="f_site_nom">Nom / référence du logement *</label><input id="f_site_nom" placeholder="Ex : Studio Opéra">
+      <label for="f_site_adr">Adresse complète *</label><input id="f_site_adr" placeholder="Ex : 10 rue de la Paix, 75002 Paris">
+    </div>
     <label for="f_type">Type de problème</label>
     <select id="f_type"><option>Plomberie</option><option>Électricité</option><option>Serrurerie</option><option>Électroménager</option><option>Peinture / remise en état</option><option>Chauffage / clim</option><option>Ménage renforcé</option><option>Autre</option></select>
     <label>Niveau d'urgence</label>
@@ -261,8 +299,12 @@
 <dialog id="clientModal" aria-labelledby="clientModalT">
   <div class="modal-h"><strong id="clientModalT">Nouveau client</strong><button class="close" onclick="clientModal.close()" aria-label="Fermer">×</button></div>
   <div class="modal-b">
+    <label for="c_search">🔎 Rechercher l'entreprise (nom ou SIRET)</label>
+    <input id="c_search" placeholder="Ex : DOOR ON ou 130 287 618 00016" autocomplete="off" oninput="searchEntreprise(this.value)">
+    <div id="c_results" class="searchlist"></div>
     <label for="c_raison">Raison sociale *</label><input id="c_raison" placeholder="Ex : Conciergerie Le Cocon">
-    <label for="c_nom">Nom</label><input id="c_nom" autocomplete="off"><label for="c_prenom">Prénom</label><input id="c_prenom" autocomplete="off">
+    <label for="c_siret">SIRET</label><input id="c_siret" inputmode="numeric" autocomplete="off" placeholder="14 chiffres">
+    <label for="c_nom">Nom du contact</label><input id="c_nom" autocomplete="off"><label for="c_prenom">Prénom</label><input id="c_prenom" autocomplete="off">
     <label for="c_tel">Téléphone</label><input id="c_tel" type="tel" inputmode="tel" autocomplete="off"><label for="c_email">Mail</label><input id="c_email" type="email" inputmode="email" autocomplete="off">
     <label for="c_code">Code d'accès client *</label><input id="c_code" placeholder="Ex : COCON" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" style="text-transform:uppercase">
   </div>
@@ -288,6 +330,46 @@
   <div class="modal-f" id="d_footer"></div>
 </dialog>
 
+<dialog id="devisModal" aria-labelledby="devisModalT">
+  <div class="modal-h"><strong id="devisModalT">Nouveau devis</strong><button class="close" onclick="devisModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b">
+    <div class="note" id="dv_client"></div>
+    <label for="dv_objet">Objet du devis</label><input id="dv_objet" placeholder="Ex : Réparation dégât des eaux salle de bain">
+    <label>Prestations (désignation · quantité · PU HT)</label>
+    <div id="dv_lines"></div>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="addDevisLine()">+ Ajouter une ligne</button>
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="dash-row" style="border:0;padding:3px 0"><span class="l">Total HT</span><span class="v" id="dv_ht">0 €</span></div>
+      <div class="dash-row" style="border:0;padding:3px 0"><span class="l">TVA (<span id="dv_tvarate"></span> %)</span><span class="v" id="dv_tva">0 €</span></div>
+      <div class="dash-row" style="border:0;padding:3px 0"><span class="l"><b>Total TTC</b></span><span class="v"><b style="color:var(--gold);font-size:15px" id="dv_ttc">0 €</b></span></div>
+    </div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" onclick="devisModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitDevis()">Enregistrer &amp; envoyer</button></div>
+</dialog>
+
+<dialog id="devisViewModal" aria-label="Devis">
+  <div class="modal-h"><strong>Devis</strong><button class="close" onclick="devisViewModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b" id="dv_doc"></div>
+  <div class="modal-f" id="dv_doc_actions"></div>
+</dialog>
+
+<dialog id="settingsModal" aria-labelledby="setT">
+  <div class="modal-h"><strong id="setT">Paramètres société</strong><button class="close" onclick="settingsModal.close()" aria-label="Fermer">×</button></div>
+  <div class="modal-b">
+    <label for="set_raison">Raison sociale</label><input id="set_raison">
+    <label for="set_adresse">Adresse</label><input id="set_adresse">
+    <label for="set_siret">SIRET</label><input id="set_siret">
+    <label for="set_tva">N° TVA intracom</label><input id="set_tva">
+    <label for="set_forme">Forme / capital / RCS</label><input id="set_forme">
+    <label for="set_email">Email</label><input id="set_email" type="email">
+    <label for="set_tel">Téléphone</label><input id="set_tel">
+    <label for="set_iban">IBAN (affiché sur les devis)</label><input id="set_iban">
+    <label for="set_tarif">Tarif intervention ponctuelle (€)</label><input id="set_tarif" type="number" inputmode="decimal">
+    <label for="set_tvataux">Taux de TVA (%)</label><input id="set_tvataux" type="number" inputmode="decimal">
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" onclick="settingsModal.close()">Annuler</button><button class="btn btn-primary" onclick="submitSettings()">Enregistrer</button></div>
+</dialog>
+
 <div id="loader"><div class="spin"></div></div>
 
 <script type="module">
@@ -306,8 +388,14 @@ let session=JSON.parse(localStorage.getItem("dooron_session")||"null");
 let CLIENTS=[], DATA=[];
 let filter="Tous", logFilter="Tous", sortMode="priorite", adminSection="dashboard";
 let newPhotos=[], urg="Normale", logTargetClient=null, logEditId=null, busy=false;
+let DEVIS=[], CONFIG={}, TARIF_PONCTUEL=150, TVA_TAUX=20, clientEditId=null, selectedLog=null, newMode="contrat", devisLines=[], devisInter=null;
 const fmtEUR=n=>(Number(n)||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:0,maximumFractionDigits:2});
 const clientMRR=c=>(c.logements||[]).reduce((s,l)=>s+(Number(l.abonnement)||0),0);
+const monthKey=iso=>{const d=new Date(iso);return isNaN(d)?"":d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");};
+const monthLabel=k=>{const[y,m]=k.split("-");return new Date(+y,+m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});};
+const nowMonth=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");};
+const interLieu=d=>d.logement_id?logName(d.logement_id):(d.site_nom||"Logement hors contrat");
+const interLieuFull=d=>d.logement_id?logFull(d.logement_id):((d.site_nom||"Logement hors contrat")+(d.site_adresse?" — "+d.site_adresse:""));
 
 const isAdmin=()=>session&&session.role==="admin";
 const clientOf=id=>CLIENTS.find(c=>c.id===id);
@@ -342,10 +430,15 @@ async function loadAll(){
   loader(true);
   const cl=await SB.from("clients").select("*, logements(*)").order("raison");
   const iv=await SB.from("interventions").select("*, notes(*), photos(*)").order("created_at",{ascending:false});
+  const dv=await SB.from("devis").select("*").order("created_at",{ascending:false});
+  const cf=await SB.from("app_config").select("key,value").neq("key","admin_password");
   loader(false);
   if(cl.error||iv.error){fail(cl.error||iv.error);return false;}
   CLIENTS=(cl.data||[]).map(c=>({...c,logements:(c.logements||[]).sort((a,b)=>a.nom.localeCompare(b.nom))}));
-  DATA=(iv.data||[]).map(d=>({...d,notes:(d.notes||[]).sort((a,b)=>a.created_at.localeCompare(b.created_at)),photos:d.photos||[]}));
+  DEVIS=dv.data||[];
+  CONFIG={};(cf.data||[]).forEach(r=>CONFIG[r.key]=r.value);
+  TARIF_PONCTUEL=Number(CONFIG.tarif_ponctuel||150);TVA_TAUX=Number(CONFIG.tva_taux||20);
+  DATA=(iv.data||[]).map(d=>({...d,notes:(d.notes||[]).sort((a,b)=>a.created_at.localeCompare(b.created_at)),photos:d.photos||[],devis:DEVIS.filter(x=>x.intervention_id===d.id)}));
   return true;
 }
 async function refresh(){await loadAll();render();}
@@ -367,10 +460,11 @@ function card(d){
   const cl=isAdmin()?`<div class="client-line">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:"";
   return `<div class="card clickable" onclick="openDetail('${d.id}')">
     <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${u}</div>${cl}
-    <h3>${esc(d.type)}</h3><div class="meta">🏠 ${esc(logName(d.logement_id))}</div>
+    <h3>${esc(d.type)}</h3><div class="meta">🏠 ${esc(interLieu(d))}${d.hors_forfait?' · <span style="color:var(--gold);font-weight:700">ponctuel '+fmtEUR(d.cout)+'</span>':''}</div>
     <div style="font-size:14px">${esc(d.description||"")}</div>
     <div class="meta" style="margin-top:8px">📨 Reçu le ${fmtD(d.created_at)}</div>
-    ${d.rdv?`<div class="meta">📅 ${fmtDT(d.rdv)}</div>`:""}${thumbs}
+    ${d.rdv?`<div class="meta">📅 ${fmtDT(d.rdv)}</div>`:""}
+    ${d.devis&&d.devis.length?`<div class="meta">📄 Devis ${esc(d.devis[0].statut)} · ${fmtEUR(d.devis[0].total_ttc)}</div>`:""}${thumbs}
     <div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openDetail('${d.id}')">${isAdmin()?"Gérer":"Voir le suivi"}</button></div>
   </div>`;
 }
@@ -400,6 +494,7 @@ function render(){
     else if(adminSection==="done"){html+=`<p class="hello">Espace admin</p><h1 class="page">Interventions terminées</h1>`;
       let l=list0.filter(d=>d.statut==="Terminé").sort((a,b)=>b.created_at.localeCompare(a.created_at));
       html+=`<div class="grid">${l.length?l.map(card).join(""):'<div class="empty">Aucune intervention terminée pour le moment.</div>'}</div>`;}
+    else if(adminSection==="finance"){html+=renderFinance();}
     else{
       html+=`<p class="hello">Espace technicien</p><h1 class="page">Toutes les interventions</h1>
         <div class="toolbar"><div class="stats">${statsHtml}</div>
@@ -416,16 +511,26 @@ function render(){
   } else {
     const c=clientOf(session.id)||{logements:[]};
     const mrr=clientMRR(c),nbLog=c.logements.length,totalInter=list0.length,openInter=list0.filter(d=>d.statut!=="Terminé").length;
+    const curM=nowMonth();
+    const poncM=list0.filter(d=>d.hors_forfait&&monthKey(d.created_at)===curM);
+    const poncCost=poncM.reduce((s,d)=>s+(Number(d.cout)||0),0);
+    const devisM=DEVIS.filter(dv=>dv.client_id===session.id&&dv.statut==="Accepté"&&monthKey(dv.created_at)===curM);
+    const devisCost=devisM.reduce((s,d)=>s+(Number(d.total_ttc)||0),0);
+    const totalMonth=mrr+poncCost+devisCost;
     html+=`<p class="hello">Portail conciergerie</p><h1 class="page">${esc(session.raison)}</h1>
       <div class="stats-dash">
-        <div class="stat" style="border-top:3px solid var(--gold)"><b>${fmtEUR(mrr)}</b><span>Abonnement / mois</span></div>
+        <div class="stat" style="border-top:3px solid var(--gold)"><b>${fmtEUR(totalMonth)}</b><span>Coût ce mois</span></div>
+        <div class="stat" style="border-top:3px solid var(--gold-l)"><b>${fmtEUR(mrr)}</b><span>Abonnement / mois</span></div>
         <div class="stat" style="border-top:3px solid var(--info)"><b>${nbLog}</b><span>Logement(s)</span></div>
-        <div class="stat" style="border-top:3px solid var(--gold-l)"><b>${totalInter}</b><span>Interventions</span></div>
+        <div class="stat" style="border-top:3px solid var(--ok)"><b>${totalInter}</b><span>Interventions</span></div>
         <div class="stat" style="border-top:3px solid var(--warn)"><b>${openInter}</b><span>En cours</span></div>
       </div>
-      <div class="card" style="margin-bottom:24px"><div class="section-title" style="margin:0 0 12px">Mon abonnement — détail par logement</div>
+      <div class="card" style="margin-bottom:24px"><div class="section-title" style="margin:0 0 12px">Mes coûts du mois (${monthLabel(curM)})</div>
         ${c.logements.map(l=>{const ni=list0.filter(d=>d.logement_id===l.id).length;return `<div class="dash-row"><span class="l">🏠 ${esc(l.nom)}</span><span class="v">${ni} interv. · ${fmtEUR(l.abonnement)}/mois</span></div>`;}).join("")||'<div class="meta">Aucun logement associé à votre compte.</div>'}
-        <div class="dash-row" style="border:0;padding-top:12px"><span class="l"><b>Total mensuel</b></span><span class="v"><b style="color:var(--gold);font-size:15px">${fmtEUR(mrr)}</b></span></div>
+        <div class="dash-row"><span class="l">Abonnements (${nbLog} logement(s))</span><span class="v">${fmtEUR(mrr)}</span></div>
+        ${poncM.length?`<div class="dash-row"><span class="l">Interventions ponctuelles (${poncM.length})</span><span class="v">${fmtEUR(poncCost)}</span></div>`:""}
+        ${devisM.length?`<div class="dash-row"><span class="l">Devis acceptés (${devisM.length})</span><span class="v">${fmtEUR(devisCost)}</span></div>`:""}
+        <div class="dash-row" style="border:0;padding-top:12px"><span class="l"><b>Total ce mois</b></span><span class="v"><b style="color:var(--gold);font-size:15px">${fmtEUR(totalMonth)}</b></span></div>
       </div>
       <div class="toolbar"><div class="stats">${statsHtml}</div><button class="btn btn-primary" onclick="openNew()">+ Déclarer une intervention</button></div>
       <div class="logements-bar"><span class="filter-lbl">Logement :</span>
@@ -475,7 +580,7 @@ function renderClients(page){
   CLIENTS.forEach(c=>{
     h+=`<div class="card">
       <div class="row"><div class="client-line">${esc([c.prenom,c.nom].filter(Boolean).join(' ')||'—')}${c.tel?' · '+esc(c.tel):''}</div>
-        <button class="icon-btn" onclick="delClient('${c.id}')" aria-label="Supprimer le client">🗑</button></div>
+        <div style="display:flex;gap:6px;flex:none"><button class="icon-btn" style="color:var(--gold)" onclick="editClient('${c.id}')" aria-label="Modifier le client">✏️</button><button class="icon-btn" onclick="delClient('${c.id}')" aria-label="Supprimer le client">🗑</button></div></div>
       <h3>${esc(c.raison)}</h3>
       <div class="meta">🔑 Code : <b style="color:var(--gold)">${esc(c.code_acces)}</b>${c.email?' · ✉️ '+esc(c.email):''}</div>
       <div class="meta">${c.logements.length} logement(s) · 💶 <b style="color:var(--gold)">${fmtEUR(clientMRR(c))}</b> / mois</div>
@@ -506,14 +611,34 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
 function openM(m){m.showModal();const b=m.querySelector('.modal-b');if(b)b.scrollTop=0;}
 
 /* clients / logements */
-window.addClient=()=>{["c_raison","c_nom","c_prenom","c_tel","c_email","c_code"].forEach(i=>$(i).value="");openM(clientModal);};
+let searchTimer=null, __ent={};
+window.searchEntreprise=q=>{
+  clearTimeout(searchTimer);q=(q||"").trim();const box=$("c_results");
+  if(q.length<3){box.innerHTML="";return;}
+  searchTimer=setTimeout(async()=>{
+    box.innerHTML='<div class="meta" style="padding:6px">Recherche…</div>';
+    try{
+      const r=await fetch("https://recherche-entreprises.api.gouv.fr/search?per_page=6&q="+encodeURIComponent(q));
+      const j=await r.json();const list=j.results||[];
+      if(!list.length){box.innerHTML='<div class="meta" style="padding:6px">Aucune entreprise trouvée.</div>';return;}
+      __ent={};
+      box.innerHTML=list.map((e,i)=>{const nom=e.nom_complet||e.nom_raison_sociale||"—";const siret=(e.siege&&e.siege.siret)||"";const adr=(e.siege&&(e.siege.adresse||e.siege.geo_adresse))||"";__ent[i]={nom,siret,adr};
+        return `<div class="res" onclick="pickEntreprise(${i})"><b>${esc(nom)}</b><small>${esc(siret)}${adr?" · "+esc(adr):""}</small></div>`;}).join("");
+    }catch(e){box.innerHTML='<div class="meta" style="padding:6px">Recherche indisponible — saisissez les infos manuellement.</div>';}
+  },400);
+};
+window.pickEntreprise=i=>{const e=__ent[i];if(!e)return;$("c_raison").value=e.nom;$("c_siret").value=e.siret;$("c_search").value=e.nom;$("c_results").innerHTML="";};
+window.addClient=()=>{clientEditId=null;$("clientModalT").textContent="Nouveau client";["c_search","c_raison","c_siret","c_nom","c_prenom","c_tel","c_email","c_code"].forEach(i=>$(i).value="");$("c_results").innerHTML="";openM(clientModal);};
+window.editClient=id=>{const c=clientOf(id);if(!c)return;clientEditId=id;$("clientModalT").textContent="Modifier le client";$("c_search").value="";$("c_results").innerHTML="";
+  $("c_raison").value=c.raison||"";$("c_siret").value=c.siret||"";$("c_nom").value=c.nom||"";$("c_prenom").value=c.prenom||"";$("c_tel").value=c.tel||"";$("c_email").value=c.email||"";$("c_code").value=c.code_acces||"";openM(clientModal);};
 window.submitClient=async()=>{
   if(busy)return;
   const raison=$("c_raison").value.trim(),code=$("c_code").value.trim().toUpperCase();
   if(!raison){alert("Raison sociale obligatoire.");return;}if(!code){alert("Code d'accès obligatoire.");return;}
+  const payload={raison,siret:$("c_siret").value.trim(),nom:$("c_nom").value.trim(),prenom:$("c_prenom").value.trim(),tel:$("c_tel").value.trim(),email:$("c_email").value.trim(),code_acces:code};
   busy=true;loader(true);
   try{
-    const {error}=await SB.from("clients").insert({raison,nom:$("c_nom").value.trim(),prenom:$("c_prenom").value.trim(),tel:$("c_tel").value.trim(),email:$("c_email").value.trim(),code_acces:code});
+    const {error}=clientEditId?await SB.from("clients").update(payload).eq("id",clientEditId):await SB.from("clients").insert(payload);
     if(error)throw new Error(/duplicate/i.test(error.message)?"Ce code d'accès est déjà utilisé.":error.message);
     clientModal.close();await refresh();
   }catch(e){fail(e);}finally{loader(false);busy=false;}
@@ -541,20 +666,35 @@ window.delLogement=async id=>{if(!confirm("Supprimer ce logement et ses interven
   loader(true);const {error}=await SB.from("logements").delete().eq("id",id);loader(false);if(error)return fail(error);refresh();};
 
 /* intervention (client) */
+window.setNewMode=m=>{newMode=m;$("segContrat").classList.toggle("on",m==="contrat");$("segPonctuel").classList.toggle("on",m==="ponctuel");$("paneContrat").style.display=m==="contrat"?"":"none";$("panePonctuel").style.display=m==="ponctuel"?"":"none";};
+window.filterLogList=q=>{const c=clientOf(session.id);if(!c)return;q=(q||"").toLowerCase().trim();
+  const items=c.logements.filter(l=>!q||(l.nom+" "+(l.adr||"")).toLowerCase().includes(q)).slice(0,40);
+  $("f_loglist").innerHTML=items.map(l=>`<div class="res" onclick="pickLog('${l.id}')"><b>${esc(l.nom)}</b><small>${esc(l.adr||"")}${l.abonnement?" · "+fmtEUR(l.abonnement)+"/mois":""}</small></div>`).join("")||'<div class="meta" style="padding:6px">Aucun logement trouvé.</div>';};
+window.pickLog=id=>{const l=logObj(id);if(!l)return;selectedLog=id;$("f_logsearch").value=l.nom;$("f_loglist").innerHTML="";};
 window.openNew=()=>{
   const c=clientOf(session.id);
   if(!c){alert("Session expirée, reconnectez-vous.");return logout();}
-  if(!c.logements.length){alert("Aucun logement n'est encore associé à votre compte. Contactez DOOR ON pour en ajouter.");return;}
-  $("f_logement").innerHTML=c.logements.map(l=>`<option value="${l.id}">${esc(l.nom)}${l.adr?" — "+esc(l.adr):""}</option>`).join("");
-  newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach((b,i)=>b.classList.toggle("sel",i===0));openM(newModal);};
+  selectedLog=null;$("f_ponctuel_prix").textContent=fmtEUR(TARIF_PONCTUEL);
+  $("f_logsearch").value="";$("f_loglist").innerHTML="";$("f_site_nom").value="";$("f_site_adr").value="";
+  setNewMode(c.logements.length?"contrat":"ponctuel");
+  newPhotos=[];urg="Normale";$("f_preview").innerHTML="";$("f_desc").value="";[...$("f_urg").children].forEach((b,i)=>b.classList.toggle("sel",i===0));
+  filterLogList("");openM(newModal);};
 window.pickUrg=b=>{[...b.parentNode.children].forEach(x=>x.classList.remove("sel"));b.classList.add("sel");urg=b.dataset.v;};
 window.previewPhotos=inp=>{newPhotos=[...inp.files];$("f_preview").innerHTML="";newPhotos.forEach(f=>{const u=URL.createObjectURL(f);let el;if((f.type||"").startsWith("video")){el=document.createElement("video");el.src=u;el.muted=true;el.playsInline=true;}else{el=document.createElement("img");el.src=u;}$("f_preview").appendChild(el);});};
 window.submitNew=async()=>{
   if(busy)return;
-  if(!$("f_logement").value){alert("Choisissez un logement.");return;}
+  let payload={client_id:session.id,type:$("f_type").value,urgence:urg,description:$("f_desc").value.trim()||"(pas de description)",statut:"Reçu"};
+  if(newMode==="contrat"){
+    if(!selectedLog){alert("Recherchez et sélectionnez un logement.");return;}
+    payload.logement_id=selectedLog;payload.hors_forfait=false;payload.cout=0;
+  }else{
+    const sn=$("f_site_nom").value.trim(),sa=$("f_site_adr").value.trim();
+    if(!sn){alert("Nom / référence du logement obligatoire.");return;}if(!sa){alert("Adresse obligatoire.");return;}
+    payload.logement_id=null;payload.hors_forfait=true;payload.cout=TARIF_PONCTUEL;payload.site_nom=sn;payload.site_adresse=sa;
+  }
   busy=true;loader(true);
   try{
-    const {data,error}=await SB.from("interventions").insert({client_id:session.id,logement_id:$("f_logement").value,type:$("f_type").value,urgence:urg,description:$("f_desc").value.trim()||"(pas de description)",statut:"Reçu"}).select().single();
+    const {data,error}=await SB.from("interventions").insert(payload).select().single();
     if(error)throw error;
     if(newPhotos.length)await uploadPhotos(data.id,"avant",newPhotos);
     newModal.close();await refresh();
@@ -596,14 +736,18 @@ window.openDetail=id=>{
     if(l.code)access+=`<div class="note"><small>Code / accès</small>${esc(l.code)}</div>`;
     if(l.note)access+=`<div class="note"><small>Note</small>${esc(l.note)}</div>`;
     access+=`<div class="admin-actions">${navLinks(full||l.adr)}</div>`;}
+  else if(admin&&d.hors_forfait&&d.site_adresse){access=`<div class="admin-actions">${navLinks(d.site_adresse)}</div>`;}
   $("d_body").innerHTML=`
     <div class="row"><span class="tag ${statusClass[d.statut]}">● ${esc(d.statut)}</span>${d.urgence==="Haute"?'<span class="urg u-haute">URGENT</span>':''}</div>
     ${admin?`<div class="client-line" style="margin-top:12px">${esc((clientOf(d.client_id)||{}).raison||"")}</div>`:""}
-    <div class="meta" style="margin-top:6px">🏠 ${esc(logFull(d.logement_id))}</div>${access}${steps}
+    <div class="meta" style="margin-top:6px">🏠 ${esc(interLieuFull(d))}</div>${access}
+    ${d.hors_forfait?`<div class="note"><small>Intervention ponctuelle (hors contrat)</small>Coût : <b style="color:var(--gold)">${fmtEUR(d.cout)}</b> — déplacement + main d'œuvre</div>`:""}
+    ${steps}
     <label>Problème signalé</label><div>${esc(d.description||"")}</div>
     ${d.rdv?`<label>Rendez-vous</label><div>📅 ${fmtDT(d.rdv)}</div>`:""}
     <label>Photos / vidéos avant / après</label>${ba}
     <div class="admin-actions"><label class="btn btn-ghost" style="text-transform:none;letter-spacing:0;font-weight:700">📎 ${admin?"Médias APRÈS":"Ajouter photos / vidéos"}<input type="file" accept="image/*,video/*" multiple style="display:none" onchange="addPhotos('${d.id}','${admin?"apres":"avant"}',this)"></label></div>
+    ${devisBlock(d)}
     <label>Suivi</label>${notes}
     ${admin?adminControls(d):""}`;
   $("d_footer").innerHTML=`<button class="btn btn-ghost" onclick="detailModal.close()">Fermer</button>`;
@@ -620,6 +764,97 @@ window.setRdv=async(id,v)=>{if(busy)return;const d=DATA.find(x=>x.id===id);const
   if(v&&d.statut==="Reçu")patch.statut="Planifié";if(!v&&d.statut==="Planifié")patch.statut="Reçu";
   busy=true;loader(true);const {error}=await SB.from("interventions").update(patch).eq("id",id);loader(false);busy=false;if(error)return fail(error);await refresh();openDetail(id);};
 window.addNote=async id=>{if(busy)return;const t=$("newnote").value.trim();if(!t)return;busy=true;loader(true);const {error}=await SB.from("notes").insert({intervention_id:id,texte:t});loader(false);busy=false;if(error)return fail(error);await refresh();openDetail(id);};
+
+/* ===== DEVIS ===== */
+function devisBlock(d){
+  const admin=isAdmin();const list=d.devis||[];
+  let h=`<label>Devis</label>`;
+  if(list.length){h+=list.map(dv=>`<div class="note"><div class="row" style="align-items:flex-start"><div style="min-width:0"><b>${esc(dv.numero||"Devis")}</b> <span class="badge-devis">${esc(dv.statut)}</span><br><small>${esc(dv.objet||"")} · ${fmtEUR(dv.total_ttc)} TTC</small></div><button class="btn btn-ghost btn-sm" style="flex:none" onclick="viewDevis('${dv.id}')">Voir</button></div></div>`).join("");}
+  else{h+=`<div class="meta">Aucun devis pour cette intervention.</div>`;}
+  if(admin)h+=`<div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="openDevis('${d.id}')">📄 Créer un devis</button></div>`;
+  return h;
+}
+function devisTotals(lines){const ht=lines.reduce((s,l)=>s+(Number(l.q)||0)*(Number(l.pu)||0),0);const tva=ht*TVA_TAUX/100;return {ht,tva,ttc:ht+tva};}
+window.openDevis=interId=>{const d=DATA.find(x=>x.id===interId);if(!d)return;devisInter=d;const c=clientOf(d.client_id)||{};
+  $("devisModalT").textContent="Nouveau devis";
+  $("dv_client").innerHTML=`<small>Client</small><b>${esc(c.raison||"")}</b>${c.siret?" · SIRET "+esc(c.siret):""}<br>${esc(interLieuFull(d))}`;
+  $("dv_tvarate").textContent=TVA_TAUX;$("dv_objet").value=d.type+" — "+interLieu(d);
+  devisLines=[{des:"",q:1,pu:""}];renderDevisLines();openM(devisModal);};
+function renderDevisLines(){
+  $("dv_lines").innerHTML=devisLines.map((l,i)=>`<div class="devis-line">
+    <input placeholder="Désignation" value="${esc(l.des)}" oninput="updDevisLine(${i},'des',this.value)">
+    <input type="number" inputmode="decimal" placeholder="Qté" value="${esc(l.q)}" oninput="updDevisLine(${i},'q',this.value)">
+    <input type="number" inputmode="decimal" placeholder="PU HT" value="${esc(l.pu)}" oninput="updDevisLine(${i},'pu',this.value)">
+    <button class="icon-btn" style="width:28px;height:38px;font-size:12px" onclick="rmDevisLine(${i})" aria-label="Retirer la ligne">✕</button></div>`).join("");
+  devisRecalc();}
+function devisRecalc(){const t=devisTotals(devisLines);$("dv_ht").textContent=fmtEUR(t.ht);$("dv_tva").textContent=fmtEUR(t.tva);$("dv_ttc").textContent=fmtEUR(t.ttc);}
+window.updDevisLine=(i,k,v)=>{devisLines[i][k]=v;if(k!=="des")devisRecalc();};
+window.addDevisLine=()=>{devisLines.push({des:"",q:1,pu:""});renderDevisLines();};
+window.rmDevisLine=i=>{devisLines.splice(i,1);if(!devisLines.length)devisLines.push({des:"",q:1,pu:""});renderDevisLines();};
+window.submitDevis=async()=>{
+  if(busy)return;
+  const lignes=devisLines.filter(l=>(l.des||"").trim()&&(Number(l.pu)||0)>0).map(l=>({des:l.des.trim(),q:Number(l.q)||1,pu:Number(l.pu)||0}));
+  if(!lignes.length){alert("Ajoutez au moins une ligne avec une désignation et un prix.");return;}
+  const t=devisTotals(lignes);
+  const d=new Date();const num="DEV-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(Math.floor(1000+(d.getHours()*3600+d.getMinutes()*60+d.getSeconds())%9000)).padStart(4,"0");
+  busy=true;loader(true);
+  try{
+    const {error}=await SB.from("devis").insert({intervention_id:devisInter.id,client_id:devisInter.client_id,numero:num,objet:$("dv_objet").value.trim(),lignes,total_ht:t.ht,tva_taux:TVA_TAUX,total_tva:t.tva,total_ttc:t.ttc,statut:"Envoyé"});
+    if(error)throw error;devisModal.close();await refresh();openDetail(devisInter.id);
+  }catch(e){fail(e);}finally{loader(false);busy=false;}
+};
+window.viewDevis=id=>{const dv=DEVIS.find(x=>x.id===id);if(!dv)return;const c=clientOf(dv.client_id)||{};const S=CONFIG;
+  const lignes=(dv.lignes||[]).map(l=>`<tr><td>${esc(l.des)}</td><td class="r">${esc(l.q)}</td><td class="r">${fmtEUR(l.pu)}</td><td class="r">${fmtEUR((Number(l.q)||0)*(Number(l.pu)||0))}</td></tr>`).join("");
+  $("dv_doc").innerHTML=`<div class="doc">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div><h2>${esc(S.soc_raison||"DOOR ON")}</h2><div class="muted2">${esc(S.soc_adresse||"")}<br>SIRET ${esc(S.soc_siret||"")} · TVA ${esc(S.soc_tva||"")}<br>${esc(S.soc_forme||"")}${S.soc_email?"<br>"+esc(S.soc_email):""}${S.soc_tel?" · "+esc(S.soc_tel):""}</div></div>
+      <div style="text-align:right"><b style="font-size:17px;color:#0c1b2e">DEVIS</b><div class="muted2">N° ${esc(dv.numero||"")}<br>${new Date(dv.created_at).toLocaleDateString("fr-FR")}</div></div>
+    </div>
+    <div style="margin-top:14px;padding:10px 12px;background:#f4f1ea;border-radius:8px"><b>Client</b><br>${esc(c.raison||"")}${c.siret?"<br>SIRET "+esc(c.siret):""}${c.email?"<br>"+esc(c.email):""}</div>
+    ${dv.objet?`<p style="margin-top:12px"><b>Objet :</b> ${esc(dv.objet)}</p>`:""}
+    <table><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">PU HT</th><th class="r">Total HT</th></tr></thead><tbody>${lignes}</tbody></table>
+    <div class="tot"><span>Total HT</span><span>${fmtEUR(dv.total_ht)}</span></div>
+    <div class="tot"><span>TVA ${esc(dv.tva_taux)} %</span><span>${fmtEUR(dv.total_tva)}</span></div>
+    <div class="tot" style="font-size:16px;font-weight:700;color:#0c1b2e"><span>Total TTC</span><span>${fmtEUR(dv.total_ttc)}</span></div>
+    ${S.soc_iban?`<p class="muted2" style="margin-top:14px">Règlement par virement — IBAN : ${esc(S.soc_iban)}</p>`:""}
+    <p class="muted2" style="margin-top:10px;font-size:11px">Devis valable 30 jours à compter de sa date d'émission. ${esc(S.soc_forme||"")}</p>
+    <p style="margin-top:8px"><b>Statut : ${esc(dv.statut)}</b></p></div>`;
+  let actions=`<button class="btn btn-ghost" onclick="window.print()">🖨 Imprimer</button>`;
+  if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
+  $("dv_doc_actions").innerHTML=actions;openM(devisViewModal);};
+window.setDevisStatut=async(id,st)=>{if(busy)return;busy=true;loader(true);const {error}=await SB.from("devis").update({statut:st}).eq("id",id);loader(false);busy=false;if(error)return fail(error);devisViewModal.close();await refresh();const dv=DEVIS.find(x=>x.id===id);if(dv&&dv.intervention_id)openDetail(dv.intervention_id);};
+
+/* ===== FINANCES (admin) ===== */
+function renderFinance(){
+  const months={};
+  DATA.forEach(d=>{if(d.hors_forfait){const k=monthKey(d.created_at);(months[k]=months[k]||{ponc:0,poncN:0,devis:0,devisN:0}).ponc+=Number(d.cout)||0;months[k].poncN++;}});
+  DEVIS.forEach(dv=>{if(dv.statut==="Accepté"){const k=monthKey(dv.created_at);(months[k]=months[k]||{ponc:0,poncN:0,devis:0,devisN:0});months[k].devis+=Number(dv.total_ttc)||0;months[k].devisN++;}});
+  const mrr=CLIENTS.reduce((s,c)=>s+clientMRR(c),0);
+  const cur=nowMonth();months[cur]=months[cur]||{ponc:0,poncN:0,devis:0,devisN:0};
+  const keys=Object.keys(months).sort().reverse();
+  const big=(v,l,c)=>`<div class="stat" style="border-top:3px solid ${c}"><b>${v}</b><span>${l}</span></div>`;
+  const totPonc=DATA.filter(d=>d.hors_forfait).reduce((s,d)=>s+(Number(d.cout)||0),0);
+  const totDevis=DEVIS.filter(d=>d.statut==="Accepté").reduce((s,d)=>s+(Number(d.total_ttc)||0),0);
+  const rows=keys.map(k=>{const m=months[k];const tot=mrr+m.ponc+m.devis;
+    return `<div class="card"><div class="row"><h3 style="margin:0;text-transform:capitalize">${monthLabel(k)}</h3><b style="color:var(--gold);font-size:17px;flex:none">${fmtEUR(tot)}</b></div>
+      <div class="dash-row" style="border:0;padding:4px 0"><span class="l">Abonnements récurrents</span><span class="v">${fmtEUR(mrr)}</span></div>
+      <div class="dash-row" style="border:0;padding:4px 0"><span class="l">Interventions ponctuelles (${m.poncN})</span><span class="v">${fmtEUR(m.ponc)}</span></div>
+      <div class="dash-row" style="border:0;padding:4px 0"><span class="l">Devis acceptés (${m.devisN})</span><span class="v">${fmtEUR(m.devis)}</span></div></div>`;}).join("");
+  return `<p class="hello">Espace admin</p><h1 class="page">Finances</h1>
+    <div class="stats-dash">${big(fmtEUR(mrr),"Revenu mensuel récurrent","var(--gold)")}${big(fmtEUR(totPonc),"Total ponctuels","var(--info)")}${big(fmtEUR(totDevis),"Total devis acceptés","var(--ok)")}</div>
+    <div class="section-title">Récapitulatif mois par mois</div>
+    <div class="grid">${rows||'<div class="empty">Aucune donnée financière.</div>'}</div>`;
+}
+
+/* ===== PARAMÈTRES SOCIÉTÉ ===== */
+window.openSettings=()=>{const S=CONFIG;
+  $("set_raison").value=S.soc_raison||"";$("set_adresse").value=S.soc_adresse||"";$("set_siret").value=S.soc_siret||"";$("set_tva").value=S.soc_tva||"";$("set_forme").value=S.soc_forme||"";$("set_email").value=S.soc_email||"";$("set_tel").value=S.soc_tel||"";$("set_iban").value=S.soc_iban||"";$("set_tarif").value=TARIF_PONCTUEL;$("set_tvataux").value=TVA_TAUX;openM(settingsModal);};
+window.submitSettings=async()=>{
+  if(busy)return;busy=true;loader(true);
+  const vals={soc_raison:$("set_raison").value.trim(),soc_adresse:$("set_adresse").value.trim(),soc_siret:$("set_siret").value.trim(),soc_tva:$("set_tva").value.trim(),soc_forme:$("set_forme").value.trim(),soc_email:$("set_email").value.trim(),soc_tel:$("set_tel").value.trim(),soc_iban:$("set_iban").value.trim(),tarif_ponctuel:String(parseFloat($("set_tarif").value||"150")||150),tva_taux:String(parseFloat($("set_tvataux").value||"20")||20)};
+  try{for(const k of Object.keys(vals)){const {error}=await SB.from("app_config").update({value:vals[k]}).eq("key",k);if(error)throw error;}settingsModal.close();await refresh();}
+  catch(e){fail(e);}finally{loader(false);busy=false;}
+};
 
 /* utils */
 function navLinks(adr){if(!adr)return"";const m="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(adr);const w="https://waze.com/ul?q="+encodeURIComponent(adr)+"&navigate=yes";return `<a href="${esc(m)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none">📍 Google Maps</a><a href="${esc(w)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none">🚗 Waze</a>`;}
