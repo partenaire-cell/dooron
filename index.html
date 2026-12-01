@@ -108,13 +108,35 @@
   .seg button.on{background:var(--gold);color:var(--navy)}
   .devis-line{display:grid;grid-template-columns:1fr 54px 80px 28px;gap:6px;align-items:center;margin-bottom:6px}
   .devis-line input{padding:9px 10px;font-size:14px}
-  .doc{background:#fff;color:#1a1a1a;border-radius:10px;padding:22px;font-size:13px;line-height:1.5}
-  .doc h2{margin:0 0 2px;font-size:20px;color:#0c1b2e}
-  .doc .muted2{color:#666}
-  .doc table{width:100%;border-collapse:collapse;margin:14px 0}
-  .doc th,.doc td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd}
-  .doc td.r,.doc th.r{text-align:right}
-  .doc .tot{display:flex;justify-content:flex-end;gap:30px;padding:3px 6px}
+  .doc{background:#fff;color:#1b2433;border-radius:10px;padding:30px;font-size:12.5px;line-height:1.55;font-family:'Inter',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc .d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #c6a568;padding-bottom:16px}
+  .doc .d-brand{display:flex;align-items:center;gap:12px}
+  .doc .d-logo{width:38px;height:46px;flex:none}
+  .doc .d-name{font-weight:800;letter-spacing:3px;font-size:22px;color:#0c1b2e;line-height:1}
+  .doc .d-sub{font-size:8px;letter-spacing:3px;color:#c6a568;font-weight:700;margin-top:3px}
+  .doc .d-title{text-align:right;white-space:nowrap}
+  .doc .d-title .dt{font-size:26px;font-weight:800;color:#c6a568;letter-spacing:3px}
+  .doc .d-title .dmeta{color:#555;font-size:12px;margin-top:4px}
+  .doc .parties{display:flex;gap:14px;margin:18px 0}
+  .doc .party{flex:1;border:1px solid #e4e4e4;border-radius:8px;padding:12px 14px}
+  .doc .party.client{background:#f7f5f0;border-color:#e6ddc9}
+  .doc .plabel{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#c6a568;font-weight:700;margin-bottom:4px}
+  .doc .party b{font-size:15px;color:#0c1b2e}
+  .doc .objet{margin:6px 2px 2px}
+  .doc table{width:100%;border-collapse:collapse;margin:12px 0}
+  .doc thead th{background:#0c1b2e;color:#fff;text-align:left;padding:10px;font-size:11px;letter-spacing:.4px;font-weight:600}
+  .doc thead th.r{text-align:right}
+  .doc tbody td{padding:9px 10px;border-bottom:1px solid #eee;vertical-align:top}
+  .doc tbody tr:nth-child(even){background:#faf9f6}
+  .doc td.r{text-align:right;white-space:nowrap}
+  .doc .bottom{display:flex;justify-content:space-between;gap:20px;margin-top:12px;flex-wrap:wrap}
+  .doc .terms{flex:1;min-width:210px;font-size:11px;color:#555}
+  .doc .totals{width:240px;flex:none;max-width:100%}
+  .doc .totals .trow{display:flex;justify-content:space-between;padding:7px 12px}
+  .doc .totals .trow.sub{border-bottom:1px solid #eee}
+  .doc .totals .trow.grand{background:#c6a568;color:#0c1b2e;font-weight:800;font-size:16px;border-radius:7px;margin-top:6px}
+  .doc .sign{margin-top:14px;border:1px dashed #bbb;border-radius:8px;padding:12px 14px;min-height:78px}
+  .doc .foot{margin-top:18px;border-top:1px solid #eee;padding-top:8px;font-size:10px;color:#999;text-align:center}
   .badge-devis{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(198,165,104,.18);color:var(--gold-l)}
   .admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .ba{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:start}
@@ -192,13 +214,16 @@
     #login .logo-wrap{margin-bottom:12px}
     #login p.sign{display:none}
   }
+  @page{margin:12mm}
   @media print{
-    body{background:#fff}
+    html,body{background:#fff}
     body>*{display:none !important}
-    #devisViewModal{display:block !important;position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:none;box-shadow:none;background:#fff}
+    #devisViewModal{display:block !important;position:static;inset:auto;width:auto;height:auto;max-width:100%;max-height:none;box-shadow:none;background:#fff;border-radius:0}
     #devisViewModal .modal-h,#devisViewModal .modal-f{display:none !important}
     #devisViewModal .modal-b{max-height:none;overflow:visible;padding:0}
     #devisViewModal::backdrop{display:none}
+    .doc{border-radius:0;padding:0;font-size:12px}
+    .doc,.doc *{ -webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
 </head>
@@ -805,23 +830,37 @@ window.submitDevis=async()=>{
 };
 window.viewDevis=id=>{const dv=DEVIS.find(x=>x.id===id);if(!dv)return;const c=clientOf(dv.client_id)||{};const S=CONFIG;
   const lignes=(dv.lignes||[]).map(l=>`<tr><td>${esc(l.des)}</td><td class="r">${esc(l.q)}</td><td class="r">${fmtEUR(l.pu)}</td><td class="r">${fmtEUR((Number(l.q)||0)*(Number(l.pu)||0))}</td></tr>`).join("");
+  const contact=[c.prenom,c.nom].filter(Boolean).join(" ");
   $("dv_doc").innerHTML=`<div class="doc">
-    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <div><h2>${esc(S.soc_raison||"DOOR ON")}</h2><div class="muted2">${esc(S.soc_adresse||"")}<br>SIRET ${esc(S.soc_siret||"")} · TVA ${esc(S.soc_tva||"")}<br>${esc(S.soc_forme||"")}${S.soc_email?"<br>"+esc(S.soc_email):""}${S.soc_tel?" · "+esc(S.soc_tel):""}</div></div>
-      <div style="text-align:right"><b style="font-size:17px;color:#0c1b2e">DEVIS</b><div class="muted2">N° ${esc(dv.numero||"")}<br>${new Date(dv.created_at).toLocaleDateString("fr-FR")}</div></div>
+    <div class="d-head">
+      <div class="d-brand"><svg class="d-logo" viewBox="0 0 34 40"><rect x="2" y="2" width="26" height="36" rx="1" fill="none" stroke="#c6a568" stroke-width="2.5"/><circle cx="22" cy="21" r="2.2" fill="#c6a568"/></svg>
+        <div><div class="d-name">${esc(S.soc_raison||"DOOR ON")}</div><div class="d-sub">SERVICES &amp; MAINTENANCE</div></div></div>
+      <div class="d-title"><div class="dt">DEVIS</div><div class="dmeta">N° ${esc(dv.numero||"")}<br>Le ${new Date(dv.created_at).toLocaleDateString("fr-FR")}</div></div>
     </div>
-    <div style="margin-top:14px;padding:10px 12px;background:#f4f1ea;border-radius:8px"><b>Client</b><br>${esc(c.raison||"")}${c.siret?"<br>SIRET "+esc(c.siret):""}${c.email?"<br>"+esc(c.email):""}</div>
-    ${dv.objet?`<p style="margin-top:12px"><b>Objet :</b> ${esc(dv.objet)}</p>`:""}
+    <div class="parties">
+      <div class="party"><span class="plabel">Émetteur</span><b>${esc(S.soc_raison||"DOOR ON")}</b><br>${esc(S.soc_adresse||"")}<br>SIRET ${esc(S.soc_siret||"")}<br>TVA ${esc(S.soc_tva||"")}<br>${esc(S.soc_forme||"")}${S.soc_email?"<br>"+esc(S.soc_email):""}${S.soc_tel?"<br>"+esc(S.soc_tel):""}</div>
+      <div class="party client"><span class="plabel">Client</span><b>${esc(c.raison||"")}</b>${c.siret?"<br>SIRET "+esc(c.siret):""}${contact?"<br>"+esc(contact):""}${c.tel?"<br>"+esc(c.tel):""}${c.email?"<br>"+esc(c.email):""}</div>
+    </div>
+    ${dv.objet?`<div class="objet"><b>Objet :</b> ${esc(dv.objet)}</div>`:""}
     <table><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">PU HT</th><th class="r">Total HT</th></tr></thead><tbody>${lignes}</tbody></table>
-    <div class="tot"><span>Total HT</span><span>${fmtEUR(dv.total_ht)}</span></div>
-    <div class="tot"><span>TVA ${esc(dv.tva_taux)} %</span><span>${fmtEUR(dv.total_tva)}</span></div>
-    <div class="tot" style="font-size:16px;font-weight:700;color:#0c1b2e"><span>Total TTC</span><span>${fmtEUR(dv.total_ttc)}</span></div>
-    ${S.soc_iban?`<p class="muted2" style="margin-top:14px">Règlement par virement — IBAN : ${esc(S.soc_iban)}</p>`:""}
-    <p class="muted2" style="margin-top:10px;font-size:11px">Devis valable 30 jours à compter de sa date d'émission. ${esc(S.soc_forme||"")}</p>
-    <p style="margin-top:8px"><b>Statut : ${esc(dv.statut)}</b></p></div>`;
-  let actions=`<button class="btn btn-ghost" onclick="window.print()">🖨 Imprimer</button>`;
-  if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
+    <div class="bottom">
+      <div class="terms">
+        ${S.soc_iban?`<b>Règlement</b> : par virement bancaire<br>IBAN : ${esc(S.soc_iban)}<br>`:""}
+        Devis valable 30 jours à compter de sa date d'émission.
+        <div class="sign"><b>Bon pour accord</b><br>Date et signature du client :</div>
+      </div>
+      <div class="totals">
+        <div class="trow sub"><span>Total HT</span><span>${fmtEUR(dv.total_ht)}</span></div>
+        <div class="trow sub"><span>TVA ${esc(dv.tva_taux)} %</span><span>${fmtEUR(dv.total_tva)}</span></div>
+        <div class="trow grand"><span>Total TTC</span><span>${fmtEUR(dv.total_ttc)}</span></div>
+      </div>
+    </div>
+    <div class="foot">${esc(S.soc_raison||"DOOR ON")} · ${esc(S.soc_forme||"")} · SIRET ${esc(S.soc_siret||"")} · TVA ${esc(S.soc_tva||"")}</div>
+  </div>`;
+  let actions=`<button class="btn btn-primary" onclick="printDevis()">📄 Télécharger / Imprimer</button>`;
+  if(!isAdmin()&&dv.statut==="Envoyé")actions=`<button class="btn btn-ghost" onclick="setDevisStatut('${dv.id}','Refusé')">Refuser</button><button class="btn btn-ghost" onclick="printDevis()">📄 PDF</button><button class="btn btn-primary" onclick="setDevisStatut('${dv.id}','Accepté')">Accepter</button>`;
   $("dv_doc_actions").innerHTML=actions;openM(devisViewModal);};
+window.printDevis=()=>{setTimeout(()=>window.print(),60);};
 window.setDevisStatut=async(id,st)=>{if(busy)return;busy=true;loader(true);const {error}=await SB.from("devis").update({statut:st}).eq("id",id);loader(false);busy=false;if(error)return fail(error);devisViewModal.close();await refresh();const dv=DEVIS.find(x=>x.id===id);if(dv&&dv.intervention_id)openDetail(dv.intervention_id);};
 
 /* ===== FINANCES (admin) ===== */
