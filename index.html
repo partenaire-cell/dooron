@@ -270,6 +270,7 @@
   <div class="modal-b">
     <label for="lg_nom">Nom du logement *</label><input id="lg_nom" placeholder="Ex : Studio Port">
     <label for="lg_adr">Adresse complète *</label><input id="lg_adr" placeholder="Ex : 4 quai Neuf, 69002 Lyon">
+    <label for="lg_abo">Abonnement mensuel (€)</label><input id="lg_abo" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex : 30">
     <label for="lg_comp">Complément d'adresse</label><input id="lg_comp" placeholder="Bâtiment, résidence, interphone">
     <label for="lg_etage">Étage</label><input id="lg_etage"><label for="lg_code">Code / accès</label><input id="lg_code">
     <label for="lg_note">Note</label><textarea id="lg_note" placeholder="Consignes, infos utiles..."></textarea>
@@ -300,7 +301,9 @@ const fail=e=>alert("Erreur : "+((e&&e.message)||e||"réessayez"));
 let session=JSON.parse(localStorage.getItem("dooron_session")||"null");
 let CLIENTS=[], DATA=[];
 let filter="Tous", logFilter="Tous", sortMode="priorite", adminSection="dashboard";
-let newPhotos=[], urg="Normale", logTargetClient=null, busy=false;
+let newPhotos=[], urg="Normale", logTargetClient=null, logEditId=null, busy=false;
+const fmtEUR=n=>(Number(n)||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:0,maximumFractionDigits:2});
+const clientMRR=c=>(c.logements||[]).reduce((s,l)=>s+(Number(l.abonnement)||0),0);
 
 const isAdmin=()=>session&&session.role==="admin";
 const clientOf=id=>CLIENTS.find(c=>c.id===id);
@@ -404,7 +407,18 @@ function render(){
     }
   } else {
     const c=clientOf(session.id)||{logements:[]};
+    const mrr=clientMRR(c),nbLog=c.logements.length,totalInter=list0.length,openInter=list0.filter(d=>d.statut!=="Terminé").length;
     html+=`<p class="hello">Portail conciergerie</p><h1 class="page">${esc(session.raison)}</h1>
+      <div class="stats-dash">
+        <div class="stat" style="border-top:3px solid var(--gold)"><b>${fmtEUR(mrr)}</b><span>Abonnement / mois</span></div>
+        <div class="stat" style="border-top:3px solid var(--info)"><b>${nbLog}</b><span>Logement(s)</span></div>
+        <div class="stat" style="border-top:3px solid var(--gold-l)"><b>${totalInter}</b><span>Interventions</span></div>
+        <div class="stat" style="border-top:3px solid var(--warn)"><b>${openInter}</b><span>En cours</span></div>
+      </div>
+      <div class="card" style="margin-bottom:24px"><div class="section-title" style="margin:0 0 12px">Mon abonnement — détail par logement</div>
+        ${c.logements.map(l=>{const ni=list0.filter(d=>d.logement_id===l.id).length;return `<div class="dash-row"><span class="l">🏠 ${esc(l.nom)}</span><span class="v">${ni} interv. · ${fmtEUR(l.abonnement)}/mois</span></div>`;}).join("")||'<div class="meta">Aucun logement associé à votre compte.</div>'}
+        <div class="dash-row" style="border:0;padding-top:12px"><span class="l"><b>Total mensuel</b></span><span class="v"><b style="color:var(--gold);font-size:15px">${fmtEUR(mrr)}</b></span></div>
+      </div>
       <div class="toolbar"><div class="stats">${statsHtml}</div><button class="btn btn-primary" onclick="openNew()">+ Déclarer une intervention</button></div>
       <div class="logements-bar"><span class="filter-lbl">Logement :</span>
         <select onchange="setLog(this.value)"><option value="Tous">Tous mes logements (${c.logements.length})</option>
@@ -429,14 +443,19 @@ function renderDashboard(list){
   const n=s=>list.filter(d=>d.statut===s).length;
   const urgents=list.filter(d=>d.urgence==="Haute"&&d.statut!=="Terminé");
   const big=(v,l,c)=>`<div class="stat" style="border-top:3px solid ${c}"><b>${v}</b><span>${l}</span></div>`;
-  const parClient=CLIENTS.map(c=>({nom:c.raison,n:list.filter(d=>d.client_id===c.id).length,o:list.filter(d=>d.client_id===c.id&&d.statut!=="Terminé").length})).sort((a,b)=>b.o-a.o);
+  const nbLog=CLIENTS.reduce((s,c)=>s+(c.logements||[]).length,0);
+  const mrrTotal=CLIENTS.reduce((s,c)=>s+clientMRR(c),0);
+  const parClient=CLIENTS.map(c=>({nom:c.raison,n:list.filter(d=>d.client_id===c.id).length,o:list.filter(d=>d.client_id===c.id&&d.statut!=="Terminé").length,mrr:clientMRR(c)})).sort((a,b)=>b.o-a.o);
   const types={};list.forEach(d=>types[d.type]=(types[d.type]||0)+1);
   const parType=Object.entries(types).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...parType.map(t=>t[1]));
   return `<p class="hello">Espace admin</p><h1 class="page">Tableau de bord</h1>
+    <div class="section-title" style="margin:0 0 10px">Parc &amp; revenus</div>
+    <div class="stats-dash">${big(CLIENTS.length,"Clients","var(--info)")}${big(nbLog,"Logements","var(--gold-l)")}${big(fmtEUR(mrrTotal),"Revenu / mois","var(--gold)")}</div>
+    <div class="section-title" style="margin:4px 0 10px">Interventions</div>
     <div class="stats-dash">${big(list.length,"Au total","var(--gold)")}${big(urgents.length,"Urgentes","var(--danger)")}${big(n("En cours"),"En cours","var(--gold-l)")}${big(n("Reçu"),"Nouvelles","var(--info)")}${big(n("Terminé"),"Terminées","var(--ok)")}</div>
     <div class="grid">
       <div class="card"><div class="section-title" style="margin:0 0 12px">Par client</div>
-        ${parClient.map(c=>`<div class="dash-row"><span class="l">${esc(c.nom)}</span><span class="v">${c.o} ouverte(s) · ${c.n}</span></div>`).join("")||'<div class="meta">Aucun client.</div>'}</div>
+        ${parClient.map(c=>`<div class="dash-row"><span class="l">${esc(c.nom)}</span><span class="v">${c.o} ouv. · 💶 ${fmtEUR(c.mrr)}/m</span></div>`).join("")||'<div class="meta">Aucun client.</div>'}</div>
       <div class="card"><div class="section-title" style="margin:0 0 12px">Par type</div>
         ${parType.map(([t,v])=>`<div style="margin-bottom:10px"><div class="dash-row" style="border:0;padding:0 0 3px;font-size:13px"><span class="l">${esc(t)}</span><span class="v">${v}</span></div><div style="height:7px;border-radius:4px;background:var(--line)"><div style="height:100%;width:${Math.round(v/mx*100)}%;background:var(--gold);border-radius:4px"></div></div></div>`).join("")||'<div class="meta">—</div>'}</div>
     </div>
@@ -451,8 +470,8 @@ function renderClients(page){
         <button class="icon-btn" onclick="delClient('${c.id}')" aria-label="Supprimer le client">🗑</button></div>
       <h3>${esc(c.raison)}</h3>
       <div class="meta">🔑 Code : <b style="color:var(--gold)">${esc(c.code_acces)}</b>${c.email?' · ✉️ '+esc(c.email):''}</div>
-      <div class="meta">${c.logements.length} logement(s)</div>
-      ${c.logements.map(l=>{const full=[l.adr,l.complement].filter(Boolean).join(", ");return `<div class="note"><div class="row"><small>🏠 ${esc(l.nom)}</small><button class="icon-btn" style="width:30px;height:30px;font-size:13px" onclick="delLogement('${l.id}')" aria-label="Supprimer le logement">✕</button></div>${esc(l.adr||'')}${l.etage?' · '+esc(l.etage):''}${l.code?'<br>🔑 '+esc(l.code):''}${l.note?'<br>📝 '+esc(l.note):''}<div class="admin-actions">${navLinks(full||l.adr)}</div></div>`;}).join("")}
+      <div class="meta">${c.logements.length} logement(s) · 💶 <b style="color:var(--gold)">${fmtEUR(clientMRR(c))}</b> / mois</div>
+      ${c.logements.map(l=>{const full=[l.adr,l.complement].filter(Boolean).join(", ");return `<div class="note"><div class="row"><small>🏠 ${esc(l.nom)} · ${fmtEUR(l.abonnement)}/mois</small><div style="display:flex;gap:6px;flex:none"><button class="icon-btn" style="width:30px;height:30px;font-size:13px;color:var(--gold)" onclick="editLogement('${l.id}')" aria-label="Modifier le logement">✏️</button><button class="icon-btn" style="width:30px;height:30px;font-size:13px" onclick="delLogement('${l.id}')" aria-label="Supprimer le logement">✕</button></div></div>${esc(l.adr||'')}${l.etage?' · '+esc(l.etage):''}${l.code?'<br>🔑 '+esc(l.code):''}${l.note?'<br>📝 '+esc(l.note):''}<div class="admin-actions">${navLinks(full||l.adr)}</div></div>`;}).join("")}
       <div class="admin-actions"><button class="btn btn-ghost btn-sm" onclick="addLogement('${c.id}')">+ Ajouter un logement</button></div>
     </div>`;
   });
@@ -493,14 +512,20 @@ window.submitClient=async()=>{
 };
 window.delClient=async id=>{const c=clientOf(id);if(!c||!confirm(`Supprimer « ${c.raison} » ?\nTous ses logements et interventions seront supprimés.`))return;
   loader(true);const {error}=await SB.from("clients").delete().eq("id",id);loader(false);if(error)return fail(error);refresh();};
-window.addLogement=cid=>{logTargetClient=cid;["lg_nom","lg_adr","lg_comp","lg_etage","lg_code","lg_note"].forEach(i=>$(i).value="");openM(logModal);};
+window.addLogement=cid=>{logTargetClient=cid;logEditId=null;$("logModalT").textContent="Nouveau logement";["lg_nom","lg_adr","lg_abo","lg_comp","lg_etage","lg_code","lg_note"].forEach(i=>$(i).value="");openM(logModal);};
+window.editLogement=lid=>{const l=logObj(lid);if(!l)return;logEditId=lid;$("logModalT").textContent="Modifier le logement";
+  $("lg_nom").value=l.nom||"";$("lg_adr").value=l.adr||"";$("lg_abo").value=l.abonnement??"";$("lg_comp").value=l.complement||"";$("lg_etage").value=l.etage||"";$("lg_code").value=l.code||"";$("lg_note").value=l.note||"";openM(logModal);};
 window.submitLogement=async()=>{
   if(busy)return;
   const nom=$("lg_nom").value.trim(),adr=$("lg_adr").value.trim();
   if(!nom){alert("Nom du logement obligatoire.");return;}if(!adr){alert("Adresse obligatoire.");return;}
+  const abonnement=parseFloat(($("lg_abo").value||"0").replace(",","."))||0;
+  const payload={nom,adr,abonnement,complement:$("lg_comp").value.trim(),etage:$("lg_etage").value.trim(),code:$("lg_code").value.trim(),note:$("lg_note").value.trim()};
   busy=true;loader(true);
   try{
-    const {error}=await SB.from("logements").insert({client_id:logTargetClient,nom,adr,complement:$("lg_comp").value.trim(),etage:$("lg_etage").value.trim(),code:$("lg_code").value.trim(),note:$("lg_note").value.trim()});
+    const {error}=logEditId
+      ? await SB.from("logements").update(payload).eq("id",logEditId)
+      : await SB.from("logements").insert({client_id:logTargetClient,...payload});
     if(error)throw error;logModal.close();await refresh();
   }catch(e){fail(e);}finally{loader(false);busy=false;}
 };
